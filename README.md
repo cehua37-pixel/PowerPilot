@@ -9,7 +9,7 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 - **按指标正向生成**　给定输入范围、输出要求与纹波上限，计算功率级参数，生成工程与仿真网表，逐项验证设计目标。
 - **存量工程故障诊断修复**　从已有嘉立创 EDA 工程复现异常，根据波形和电路机理提出改动，在副本中回写参数并以同一工况复验。
 
-当前进度为阶段 1 的仓库初始化。已提供工程骨架、验收口径与 EDA 测试工程。设计引擎、自动仿真和 Agent 入口尚未实现。可从 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md) 开始。
+当前处于阶段 1。已提供可安装的 Python 包、依赖锁文件、环境冒烟测试与 EDA 测试工程。CLI 目前仅提供帮助和版本信息。设计引擎、自动仿真和 Agent 入口尚未实现。参阅 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md)。
 
 ## 设计基准与验证方式
 
@@ -19,15 +19,16 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 
 ## Windows 本地检查
 
-在仓库根目录打开 PowerShell。优先使用 Windows Python 启动器，避免误用 Microsoft Store 的占位程序。当前可检查包结构，不需要模型密钥。
+在仓库根目录打开 PowerShell。首次使用请按 [环境搭建与锁定安装](docs/env_setup.md) 创建虚拟环境。之后可直接调用虚拟环境中的程序，不需要激活脚本或模型密钥。
 
 ```powershell
 git branch --show-current
-py -3 --version
-py -3 -B -c "import sys, importlib; sys.path.insert(0, 'src'); names='design control eda simulation analysis optimization agent mcp_server report'.split(); [importlib.import_module('powerpilot.'+n) for n in names]; print(len(names), 'packages OK')"
+.\.venv\Scripts\python.exe --version
+.\.venv\Scripts\powerpilot.exe --version
+.\.venv\Scripts\python.exe -m pytest -q -s
 ```
 
-预期可见 `main`、Python 3 的版本号及 `9 packages OK`。在已安装工具的机器上，可另行检查可执行文件路径。
+预期可见当前分支、Python 版本、PowerPilot 版本及各核心包版本，所有测试均应通过。在已安装工具的机器上，可另行检查可执行文件路径。
 
 ```powershell
 Get-Command ngspice_con.exe, LTspice.exe, lceda-pro.exe | Select-Object Name, Source
