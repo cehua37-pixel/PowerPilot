@@ -1,0 +1,7 @@
+PowerPilot RC step response
+Vstep in 0 PULSE(0 12 1u 10n 10n 20m 40m)
+R1 in out 1k
+C1 out 0 1u
+.tran 1u 10m 0 5u
+.save V(out)
+.end

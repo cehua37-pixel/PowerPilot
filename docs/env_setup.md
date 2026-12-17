@@ -43,7 +43,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -m pip list --editable
 .\.venv\Scripts\powerpilot.exe --version
 .\.venv\Scripts\powerpilot.exe --help
-& $py -m pytest -q -s
+& $py -m pytest -q -s tests/test_env_imports.py
 .\.venv\Scripts\ruff.exe check src tests
 .\.venv\Scripts\ruff.exe format --check src tests
 ```
@@ -60,7 +60,7 @@ Compare-Object (Get-Content -LiteralPath requirements.lock.txt) $installed
 
 ## 维护依赖
 
-只有需要更新版本时才重新解析依赖。在新的专用环境中先按上文准备 pip，再执行下列命令。日常复现使用锁文件，避免无意更新依赖。
+只有需要更新版本时才重新解析依赖。日常复现使用锁文件，避免无意更新依赖。下方全量测试需安装 [两款 SPICE 仿真器](spice_compatibility.md)。
 
 ```powershell
 $py = '.\.venv\Scripts\python.exe'
@@ -78,4 +78,4 @@ if ($LASTEXITCODE -ne 0 -or !$pins -or ($pins -notmatch '^[A-Za-z0-9_.-]+==[A-Za
 git diff -- requirements.lock.txt
 ```
 
-版本行只含 ASCII，显式指定编码和 LF 换行，避免 Windows PowerShell 的 UTF-16 重定向和行尾差异。提交前在另一个干净环境重复安装、测试及版本比对，并同步更新本页记录。`.venv/`、`*.egg-info/` 和测试缓存留在本地。
+版本行只含 ASCII，显式指定编码和 LF 换行，避免 Windows PowerShell 的 UTF-16 重定向和行尾差异。提交前在现有环境测试并比对版本，同步更新本页记录。`.venv/`、`*.egg-info/` 和测试缓存留在本地。

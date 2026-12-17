@@ -9,7 +9,7 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 - **按指标正向生成**　给定输入范围、输出要求与纹波上限，计算功率级参数，生成工程与仿真网表，逐项验证设计目标。
 - **存量工程故障诊断修复**　从已有嘉立创 EDA 工程复现异常，根据波形和电路机理提出改动，在副本中回写参数并以同一工况复验。
 
-当前处于阶段 1。已提供可安装的 Python 包、依赖锁文件、环境冒烟测试与 EDA 测试工程。CLI 目前仅提供帮助和版本信息。设计引擎、自动仿真和 Agent 入口尚未实现。参阅 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md)。
+当前处于阶段 1。已在 ngspice 与 LTspice 上跑通 [RC 批处理测试](docs/spice_compatibility.md)，并提供 EDA 测试工程。CLI 目前仅提供帮助和版本信息。Buck 设计引擎和 Agent 入口尚未实现。参阅 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md)。
 
 ## 设计基准与验证方式
 
@@ -19,7 +19,7 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 
 ## Windows 本地检查
 
-在仓库根目录打开 PowerShell。首次使用请按 [环境搭建与锁定安装](docs/env_setup.md) 创建虚拟环境。之后可直接调用虚拟环境中的程序，不需要激活脚本或模型密钥。
+在仓库根目录打开 PowerShell。首次使用请按 [环境搭建与锁定安装](docs/env_setup.md) 创建虚拟环境。全量测试会实际运行两个仿真器，需提前安装并使其可定位。无需激活脚本或模型密钥。
 
 ```powershell
 git branch --show-current
@@ -43,7 +43,7 @@ Get-Command ngspice_con.exe, LTspice.exe, lceda-pro.exe | Select-Object Name, So
 
 [测试工程索引](templates/sample_test.eprj3) 与 `templates/sch/`、`templates/pcb/`、`templates/panel/` 需一同保留。使用嘉立创 EDA 专业版半离线模式打开索引，可查看 LC 输出滤波和 MOSFET 可切换负载电路。该样例用于检查位号、网络和工程读取，不承担完整 5 V / 3 A 同步 Buck 的性能验收。
 
-`.env.example` 只列出预留的配置名。未来使用时把私有值放在本地 `.env`。每次运行应独立保存输入、网表、日志、原始波形和 JSON 指标。`runs/` 默认不入库，公开案例另附脱敏材料与复现命令。
+若 PATH 中找不到 ngspice，可在本地 `.env` 设置 `POWERPILOT_NGSPICE_EXE` 为其完整路径。其余配置名暂时预留。每次测试独立保存网表、日志、原始波形和 JSON 指标。`runs/` 默认不入库。
 
 ## 目录导航
 
