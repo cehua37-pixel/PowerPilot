@@ -33,6 +33,10 @@ where = ["src"]
 include = ["powerpilot", "powerpilot.*"]
 namespaces = false
 
+[tool.setuptools.package-data]
+"powerpilot.design" = ["data/*.json"]
+"powerpilot.design.data" = ["*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
