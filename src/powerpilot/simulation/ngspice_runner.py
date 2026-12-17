@@ -57,6 +57,6 @@ def run_ngspice(netlist: Path, output_dir: Path, timeout: float = 30) -> Ngspice
             f"ngspice exited with {proc.returncode}. Logs: {out}\n"
             f"{stderr_log.read_text(encoding='utf-8', errors='replace')}"
         )
-    if not raw.stat().st_size:
-        raise ValueError(f"Empty waveform: {raw}. See {stdout_log} and {stderr_log}")
+    if not raw.is_file() or not raw.stat().st_size:
+        raise ValueError(f"Missing or empty waveform: {raw}. See {stdout_log} and {stderr_log}")
     return NgspiceResult(proc.returncode, stdout_log, stderr_log, raw, elapsed)

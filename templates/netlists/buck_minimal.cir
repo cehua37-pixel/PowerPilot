@@ -1,0 +1,19 @@
+PowerPilot nominal open-loop synchronous Buck
+.param vin=$vin_v fsw=$fsw_hz duty=$duty rload=$rload_ohm
+.param inductance=$l_h capacitance=$c_f dcr=$dcr_ohm esr=$esr_ohm ron=$ron_ohm
+.param period={1/fsw} edge=2n
+Vbus bus 0 {vin}
+* Complementary, zero dead time. Half-amplitude crossings set the duty.
+Vgate gate 0 PULSE(0 1 0 {edge} {edge} {duty*period-edge} {period})
+Vref ref 0 1
+Shi bus sw gate 0 power_sw
+Slo sw 0 ref gate power_sw
+.model power_sw SW(Ron={ron} Roff=1G Vt=0.5 Vh=0)
+L1 sw winding {inductance}
+Rdcr winding out {dcr}
+Resr out cap {esr}
+C1 cap 0 {capacitance}
+Rload out 0 {rload}
+.tran $max_step_s $stop_s 0 $max_step_s
+.save V(out) I(L1) V(sw)
+.end

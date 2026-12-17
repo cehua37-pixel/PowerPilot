@@ -11,6 +11,7 @@ from time import perf_counter
 
 import pytest
 
+from powerpilot.analysis.waveform import read_raw
 from powerpilot.simulation.ngspice_runner import run_ngspice
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,12 +55,8 @@ def test_ngspice_rc(run_dir):
     assert not stderr, stderr
     assert "No. of Data Rows" in stdout and "fatal" not in stdout.lower(), stdout
     assert result.waveform.is_file()
-    header, body = result.waveform.read_text(encoding="ascii").split("Values:\n")
-    assert "1\tv(out)\tvoltage" in header
-    lines = body.splitlines()
-    samples = [
-        (float(a.split()[1]), float(b)) for a, b in zip(lines[::2], lines[1::2], strict=True)
-    ]
+    wave = read_raw(result.waveform)
+    samples = list(zip(wave["time"], wave["v(out)"], strict=True))
     check_rc(run_dir, "ngspice", result.returncode, result.elapsed_s, samples)
 
 
