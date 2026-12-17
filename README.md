@@ -41,7 +41,13 @@ $env:Path += ';' + (Get-ItemPropertyValue -Path 'HKCU:\Environment' -Name Path)
 Get-Command ngspice_con.exe, LTspice.exe, lceda-pro.exe | Select-Object Name, Source
 ```
 
-[测试工程索引](templates/sample_test.eprj3) 与 `templates/sch/`、`templates/pcb/`、`templates/panel/` 需一同保留。使用嘉立创 EDA 专业版半离线模式打开索引，可查看 LC 输出滤波和 MOSFET 可切换负载电路。该样例用于检查位号、网络和工程读取，不承担完整 5 V / 3 A 同步 Buck 的性能验收。
+[测试工程索引](templates/sample_test/sample_test.eprj3) 与同目录的 `sch/`、`pcb/`、`panel/` 需一同保留。使用嘉立创 EDA 专业版半离线模式打开索引，可查看 LC 输出滤波和 MOSFET 可切换负载电路。该样例用于检查位号、网络和工程读取，不承担完整 5 V / 3 A 同步 Buck 的性能验收。
+
+全量测试还会调用嘉立创 EDA 专业版的内置 CLI。参阅 [CLI 实测与校验限制](docs/eda_cli_probe.md) 和 [字段映射](docs/eprj3_schema.md)。只读提取器件清单可直接运行以下命令。
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -c "from powerpilot.eda.eprj3_reader import read_eprj3; print([(c.designator, c.value, c.lcsc) for c in read_eprj3('templates/sample_test')])"
+```
 
 若 PATH 中找不到 ngspice，可在本地 `.env` 设置 `POWERPILOT_NGSPICE_EXE` 为其完整路径。其余配置名暂时预留。每次测试独立保存网表、日志、原始波形和 JSON 指标。`runs/` 默认不入库。
 

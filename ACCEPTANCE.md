@@ -54,7 +54,7 @@ git ls-files -- '.env*' '*.key' '*secret*' '*.docx' '*.raw' '*.log' '*.fft' '*.n
 
 ## 三案例验收证据
 
-各工况保存网表、日志、原始波形和 `metrics.json`。表内填写脱敏材料路径或可复现运行 ID，硬件证据须附测量条件。现有 `templates/sample_test.eprj3` 仅用于接口测试。
+各工况保存网表、日志、原始波形和 `metrics.json`。表内填写脱敏材料路径或可复现运行 ID，硬件证据须附测量条件。现有 [templates/sample_test/sample_test.eprj3](templates/sample_test/sample_test.eprj3) 仅用于接口测试。运行 `.\.venv\Scripts\python.exe -m pytest -q tests/test_eprj3_reader.py` 可复核 7 个器件和 4 份记录文件，详见 [CLI 实测](docs/eda_cli_probe.md)。
 
 | 案例与核验项 | 必交证据及通过条件 | 状态 | 自动验证命令 | 实测数值 | 关联 Commit |
 | --- | --- | --- | --- | --- | --- |
