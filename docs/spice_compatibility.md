@@ -11,6 +11,8 @@
 | 瞬态波形 | ASCII RAW，`Values:` 后依次为序号、时间、输出电压 | RAW 头为 UTF-16LE，`Binary:` 后每点为小端 float64 时间和 float32 电压 |
 | 10 ms 末值 | 11.999454664 V | 11.999454498 V |
 
+ngspice 实数瞬态解析按 `Variables:` 中的变量名取列。独立测试网表用 `.control` 内的 `set filetype=ascii` 和 `set filetype=binary` 分别 `write` 同一次 RC 仿真，逐点对比通过。`Values:` 含样点序号，`Binary:` 在本机 Windows x64 为逐点小端 float64。两种格式均核对点数、有限值和时间单调性。
+
 `-b` 为批处理。ngspice 的 `-n` 跳过用户初始化文件，`-r` 指定 RAW 文件名。查找顺序为 PATH、环境变量 `POWERPILOT_NGSPICE_EXE`、当前目录 `.env` 中的同名变量。LTspice 从 PATH 查找。完整路径可在 PowerShell 运行 `Get-Command ngspice_con.exe, LTspice.exe | Select-Object Name, Source` 查看。
 
 ## 共用网表约束

@@ -9,7 +9,19 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 - **按指标正向生成**　给定输入范围、输出要求与纹波上限，计算功率级参数，生成工程与仿真网表，逐项验证设计目标。
 - **存量工程故障诊断修复**　从已有嘉立创 EDA 工程复现异常，根据波形和电路机理提出改动，在副本中回写参数并以同一工况复验。
 
-当前处于阶段 1。已在 ngspice 与 LTspice 上跑通 [RC 批处理测试](docs/spice_compatibility.md)，并提供 EDA 测试工程。CLI 目前仅提供帮助和版本信息。Buck 设计引擎和 Agent 入口尚未实现。参阅 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md)。
+阶段 1 已完成。已验证 [双仿真器 RC 批处理](docs/spice_compatibility.md)、EDA 试读和 ngspice 开环 Buck。自动设计和 Agent 入口仍在后续阶段。参阅 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md)。
+
+## 一键运行同步 Buck
+
+按 [环境搭建](docs/env_setup.md) 完成可编辑安装，确保能定位 `ngspice_con.exe`。在仓库根目录运行以下 PowerShell 命令，无需模型密钥。
+
+```powershell
+.\.venv\Scripts\powerpilot.exe demo-buck
+```
+
+等价脚本为 `.\.venv\Scripts\python.exe examples/phase1_buck_demo.py`。终端打印稳态摘要及 HTML 绝对路径。每次在 `runs/phase1_buck/<时间戳>/` 留存 `buck_minimal.cir`、`stdout.log`、`stderr.log`、`buck_minimal.raw`、`metrics.json` 和 `waveform.html`。双击 HTML 即可离线对比启动全过程与末 20 周期，拖动放大、双击复位。
+
+[网表模板](templates/netlists/buck_minimal.cir) 采用 16 µH、47 µF、1.6667 Ω 负载。按 3 A 补偿开关导通电阻与电感 DCR 的压降，固定占空比约 42.417%。最大步长 25 ns，仿真 2 ms。末 100 µs 实测约 5.00017 V、3.00056 A，纹波为 15.586 mV pp 和 0.91868 A pp。模型无软启动、无死区，启动峰值约 7.56 V 和 9.41 A。该示例仅验证开环仿真流程。
 
 ## 设计基准与验证方式
 
