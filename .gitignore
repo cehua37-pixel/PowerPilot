@@ -1,0 +1,57 @@
+# Local configuration, credentials and private keys
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+*secret*
+credentials*.json
+*.local.*
+
+# Python environments, builds and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+build/
+dist/
+*.egg-info/
+.ipynb_checkpoints/
+
+# Local simulation runs and intermediate files
+runs/
+*.raw
+*.log
+*.fft
+*.net
+*.plt
+
+# Private planning document, Office locks and local editor state
+/.docx
+~$*.docx
+~$*.xlsx
+~$*.pptx
+.vscode/
+.idea/
+.vs/
+*.code-workspace
+*.suo
+*.user
+*.swp
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,96 @@
+{
+  "name": "sample_test",
+  "owner_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "creator_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "created_at": "2026-12-17 23:51:56",
+  "updated_at": "2026-12-17 23:51:56",
+  "modifier_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "content": "PowerPilot | Buck LC output and load test",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "4f3c59365928fa55",
+  "branch_uuid": "",
+  "pcb_count": 0,
+  "format": "folder",
+  "profile": {
+    "boards": {
+      "f1031e85a420924b": {
+        "uuid": "f1031e85a420924b",
+        "title": "Board1",
+        "zIndex": 1
+      }
+    },
+    "schematics": {
+      "e1310969475465c2": {
+        "uuid": "e1310969475465c2",
+        "name": "Schematic1_1",
+        "board": "f1031e85a420924b",
+        "source": "",
+        "version": "1797523018483",
+        "updateTime": 1797523018483
+      }
+    },
+    "sheets": {
+      "bad4d7f8030f2b5e": {
+        "uuid": "bad4d7f8030f2b5e",
+        "title": "P1",
+        "schematic_uuid": "e1310969475465c2",
+        "zIndex": 1,
+        "source": "",
+        "version": "1797523018483",
+        "updateTime": 1797523018483
+      }
+    },
+    "pcbs": {
+      "df7568d1c669b368": {
+        "uuid": "df7568d1c669b368",
+        "title": "PCB1",
+        "board": "f1031e85a420924b",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1797522718138",
+        "updateTime": 1797522718138
+      }
+    },
+    "panels": {
+      "59f1ae97b5c08cde": {
+        "uuid": "59f1ae97b5c08cde",
+        "title": "Panel1",
+        "zIndex": null
+      }
+    },
+    "blockSymbols": {},
+    "owner": {
+      "uuid": "0819f05c4eef4c71ace90d822a990e87"
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "4f3c59365928fa55",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}
