@@ -1,4 +1,4 @@
-"""Read one real ngspice transient and measure the last complete periods."""
+"""Read one real SPICE transient and measure the last complete periods."""
 
 import re
 from pathlib import Path
@@ -9,29 +9,56 @@ from scipy.integrate import trapezoid
 
 def read_raw(path: Path) -> dict[str, np.ndarray]:
     raw = path.read_bytes()
-    marker = re.search(rb"^(Values|Binary):\r?\n", raw, re.MULTILINE)
-    if not marker:
-        raise ValueError(f"{path}: missing RAW data marker")
-    header, variables = (
-        raw[: marker.start()].decode("ascii").replace("\r\n", "\n").split("Variables:\n")
-    )
+    ltspice = raw.startswith(b"T\x00i\x00")
+    if ltspice:
+        prefix, separator, body = raw.partition("Binary:\n".encode("utf-16le"))
+        if not separator:
+            prefix, separator, body = raw.partition("Binary:\r\n".encode("utf-16le"))
+        if not separator:
+            raise ValueError(f"{path}: missing LTspice binary data marker")
+        text = prefix.decode("utf-16le")
+        binary = True
+    else:
+        marker = re.search(rb"^(Values|Binary):\r?\n", raw, re.MULTILINE)
+        if not marker:
+            raise ValueError(f"{path}: missing RAW data marker")
+        text = raw[: marker.start()].decode("ascii")
+        body = raw[marker.end() :]
+        binary = marker[1] == b"Binary"
+    header, variables = text.replace("\r\n", "\n").split("Variables:\n")
     fields = dict(line.split(":", 1) for line in header.splitlines())
-    if fields["Flags"].strip() != "real" or fields["Plotname"].strip() != "Transient Analysis":
+    flags = set(fields["Flags"].lower().split())
+    allowed = {"real", "forward", "nocompression", "double"} if ltspice else {"real"}
+    if "real" not in flags or flags - allowed or fields["Plotname"].strip() != "Transient Analysis":
         raise ValueError(f"{path}: expected a real transient analysis")
     n, width = int(fields["No. Points"]), int(fields["No. Variables"])
-    names = [line.split()[1].lower() for line in variables.splitlines()]
-    if n < 2 or len(names) != width or len(set(names)) != width:
+    columns = [line.split() for line in variables.splitlines()]
+    if any(len(col) < 3 or int(col[0]) != i for i, col in enumerate(columns)):
+        raise ValueError(f"{path}: invalid RAW variable table")
+    names = [col[1].lower() for col in columns]
+    if n < 2 or width < 1 or len(names) != width or len(set(names)) != width or names[0] != "time":
         raise ValueError(f"{path}: invalid point or variable count")
-    body = raw[marker.end() :]
-    if marker[1] == b"Binary":
+    if ltspice:
+        if "nocompression" not in flags:
+            raise ValueError(f"{path}: expected a single uncompressed LTspice transient")
+        # LTspice stores the independent variable as double and traces as singles.
+        dtype = np.dtype(
+            [("time", "<f8"), ("traces", "<f8" if "double" in flags else "<f4", (width - 1,))]
+        )
+        rows = np.frombuffer(body, dtype=dtype).reshape(n)
+        wave = dict(zip(names, [rows["time"], *rows["traces"].T], strict=True))
+    elif binary:
         values = np.frombuffer(body, dtype="<f8").reshape(n, width)
+        wave = dict(zip(names, values.T, strict=True))
     else:
+        # A torn last number can still parse as a float with the wrong exponent.
+        if not body.endswith(b"\n"):
+            raise ValueError(f"{path}: incomplete ASCII RAW record")
         rows = np.asarray(body.split(), dtype=float).reshape(n, width + 1)
         if not np.array_equal(rows[:, 0], np.arange(n)):
             raise ValueError(f"{path}: invalid ASCII sample indices")
-        values = rows[:, 1:]
-    wave = dict(zip(names, values.T, strict=True))
-    if not np.isfinite(values).all() or np.any(np.diff(wave["time"]) <= 0):
+        wave = dict(zip(names, rows[:, 1:].T, strict=True))
+    if not all(np.isfinite(v).all() for v in wave.values()) or np.any(np.diff(wave["time"]) <= 0):
         raise ValueError(f"{path}: non-finite values or non-increasing time")
     return wave
 

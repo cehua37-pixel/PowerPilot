@@ -1,0 +1,46 @@
+* PowerPilot open SPICE macromodels v1.0.0
+* Copyright (c) 2026 PowerPilot contributors
+* SPDX-License-Identifier: MIT (see repository LICENSE)
+* Plain text, no encrypted or vendor models. SI defaults in manifest.json.
+
+.subckt pp_inductor p n params: L=16u DCR=20m RCORE=1e9 CPAR=1p
+Rw p winding {max(DCR,1n)}
+Lw winding n {max(L,1f)}
+Riron winding n {max(RCORE,1n)}
+Cstray p n {max(CPAR,1f)}
+.ends pp_inductor
+
+.subckt pp_capacitor p n params: C=47u ESR=12m ESL=1n RLEAK=100Meg
+Llead p lead {max(ESL,1f)}
+Rloss lead plate {max(ESR,1n)}
+Cplate plate n {max(C,1f)}
+Rdc plate n {max(RLEAK,1n)}
+.ends pp_capacitor
+
+.subckt pp_mosfet_sw d g s params: RON=10m ROFF=10Meg VTH=2.5 VDRIVE=5
++ QG=10n RG=2 VF=0.7 RDS_BODY=20m CDS=200p LPKG=1n
+Ldrain d die {max(LPKG,1f)}
+Rgate g gate {max(RG,1n)}
+Cgate gate s {max(QG/max(VDRIVE,1u),1p)}
+Coss die s {max(CDS,1f)}
+Schannel die s gate s channel
+.model channel SW(Ron={max(RON,1n)} Roff={max(ROFF,1n)} Vt={VTH} Vh=0)
+* At 27 C and 1 A, n*Vt*ln(1+I/Is) ~ 0.268 V. VF excludes series loss.
+Voffset s anode {VF-0.268}
+Dbody anode cathode junction
+.model junction D(Is=1n N=0.5)
+Rbody cathode die {max(RDS_BODY,1n)}
+.ends pp_mosfet_sw
+
+* Ground-referenced commands. Level shift the high side externally.
+.subckt pp_pwm_softstart hs_out ls_out params: FSW=200k DUTY_TARGET=0.42
++ T_SS=100u TD_HL=30n TD_LH=30n VDRV=5
+Vramp ramp 0 PWL(0 0 {T_SS} {DUTY_TARGET})
+* Unit triangles start at the crest. Widen and shift the low-side OFF
+* interval so the two blanking times can differ without reducing HS duty.
+.param shift={(TD_HL-TD_LH)/2}
+Bh tri_h 0 V=2*abs(time*{FSW}-floor(time*{FSW})-0.5)
+Bl tri_l 0 V=2*abs((time-{shift})*{FSW}-floor((time-{shift})*{FSW})-0.5)
+Bhigh hs_out 0 V={VDRV/2}*(1+tanh(1000*(V(ramp)-V(tri_h))))
+Blow ls_out 0 V={VDRV/2}*(1+tanh(1000*(V(tri_l)-V(ramp)-{FSW*(TD_HL+TD_LH)})))
+.ends pp_pwm_softstart

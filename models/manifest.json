@@ -1,0 +1,60 @@
+{
+  "version": "1.0.0",
+  "license": "MIT",
+  "file": "powerpilot_models.lib",
+  "limitations": [
+    "Open-loop electrical approximations, not vendor fits or hardware efficiency guarantees.",
+    "Supply positive R, L and C values. Numerical floors are 1 nOhm, 1 fH and 1 fF.",
+    "Simulator defaults such as LTspice inductor series resistance can affect losses."
+  ],
+  "subcircuits": {
+    "pp_inductor": {
+      "ports": ["p", "n"],
+      "parameters": {
+        "L": {"unit": "H", "default": 1.6e-5},
+        "DCR": {"unit": "ohm", "default": 0.02},
+        "RCORE": {"unit": "ohm", "default": 1e9},
+        "CPAR": {"unit": "F", "default": 1e-12}
+      },
+      "limitations": "Linear winding with constant DCR. RCORE shunts L only. No saturation, hysteresis or frequency-dependent loss."
+    },
+    "pp_capacitor": {
+      "ports": ["p", "n"],
+      "parameters": {
+        "C": {"unit": "F", "default": 4.7e-5},
+        "ESR": {"unit": "ohm", "default": 0.012},
+        "ESL": {"unit": "H", "default": 1e-9},
+        "RLEAK": {"unit": "ohm", "default": 1e8}
+      },
+      "limitations": "Fixed series ESL and ESR, parallel DC leakage. Supply effective C after bias and temperature derating."
+    },
+    "pp_mosfet_sw": {
+      "ports": ["d", "g", "s"],
+      "parameters": {
+        "RON": {"unit": "ohm", "default": 0.01},
+        "ROFF": {"unit": "ohm", "default": 1e7},
+        "VTH": {"unit": "V", "default": 2.5},
+        "VDRIVE": {"unit": "V", "default": 5},
+        "QG": {"unit": "C", "default": 1e-8},
+        "RG": {"unit": "ohm", "default": 2},
+        "VF": {"unit": "V", "default": 0.7},
+        "RDS_BODY": {"unit": "ohm", "default": 0.02},
+        "CDS": {"unit": "F", "default": 2e-10},
+        "LPKG": {"unit": "H", "default": 1e-9}
+      },
+      "limitations": "Abrupt switch, fixed CDS, gate capacitance max(QG/VDRIVE, 1 pF), positive VDRIVE required. Source-to-drain diode VF calibrated at 1 A and 27 C before series resistance. No Miller plateau, reverse recovery, avalanche or thermal feedback."
+    },
+    "pp_pwm_softstart": {
+      "ports": ["hs_out", "ls_out"],
+      "parameters": {
+        "FSW": {"unit": "Hz", "default": 200000},
+        "DUTY_TARGET": {"unit": "1", "default": 0.42},
+        "T_SS": {"unit": "s", "default": 1e-4},
+        "TD_HL": {"unit": "s", "default": 3e-8},
+        "TD_LH": {"unit": "s", "default": 3e-8},
+        "VDRV": {"unit": "V", "default": 5}
+      },
+      "limitations": "Ground-referenced commands require external high-side level shift. Use positive FSW, T_SS and VDRV, nonnegative dead times and 0 < DUTY_TARGET < 1 - FSW*(TD_HL+TD_LH). Dead times refer to settled 50% crossings before gate loading. Resolve edges with a small transient maximum step."
+    }
+  }
+}

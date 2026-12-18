@@ -1,13 +1,15 @@
-"""Run a self-contained SPICE deck in a fresh output directory."""
+"""Checked ngspice transients with a phase-1 compatible raising interface."""
 
-import os
-import shutil
-import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from time import perf_counter
 
-from dotenv import dotenv_values
+from powerpilot.simulation.runner import (
+    SimErrorCode,
+    SimulationResult,
+    find_executable,
+    run_checked,
+)
 
 
 @dataclass(frozen=True)
@@ -20,43 +22,32 @@ class NgspiceResult:
 
 
 def _executable() -> str:
-    exe = shutil.which("ngspice_con.exe")
-    if exe:
-        return exe
-    key = "POWERPILOT_NGSPICE_EXE"
-    configured = os.getenv(key) or dotenv_values(".env").get(key)
-    if not configured or not Path(configured).is_file():
-        raise FileNotFoundError(f"ngspice_con.exe not in PATH and {key} is missing or invalid")
-    return str(Path(configured).resolve())
+    return find_executable("ngspice_con.exe", "POWERPILOT_NGSPICE_EXE")
+
+
+def run_ngspice_checked(
+    netlist: Path,
+    output_dir: Path,
+    timeout: float = 30,
+    expected_stop_s: float | None = None,
+    search_paths: Iterable[Path] | None = None,
+) -> SimulationResult:
+    return run_checked(
+        "ngspice", _executable, netlist, output_dir, timeout, expected_stop_s, search_paths
+    )
 
 
 def run_ngspice(netlist: Path, output_dir: Path, timeout: float = 30) -> NgspiceResult:
-    """Copy the input and capture both streams. Use a new directory for every run."""
-    exe = _executable()
-    source = Path(netlist).resolve(strict=True)
-    out = Path(output_dir).resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    if any(out.iterdir()):
-        raise FileExistsError(f"Output directory is not empty: {out}")
-    deck = out / source.name
-    shutil.copyfile(source, deck)
-    raw = deck.with_suffix(".raw")
-    stdout_log, stderr_log = out / "stdout.log", out / "stderr.log"
-    cmd = [exe, "-b", "-n", "-r", raw.name, deck.name]
-    start = perf_counter()
-    with stdout_log.open("wb") as stdout, stderr_log.open("wb") as stderr:
-        try:
-            proc = subprocess.run(
-                cmd, cwd=out, stdout=stdout, stderr=stderr, timeout=timeout, check=False
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise TimeoutError(f"ngspice timed out after {timeout}s. Logs: {out}") from exc
-    elapsed = perf_counter() - start
-    if proc.returncode:
-        raise RuntimeError(
-            f"ngspice exited with {proc.returncode}. Logs: {out}\n"
-            f"{stderr_log.read_text(encoding='utf-8', errors='replace')}"
+    result = run_ngspice_checked(netlist, output_dir, timeout)
+    if not result.ok:
+        message = (
+            f"{result.error_code.value}: {result.diagnostic}. Logs: {result.stdout_log.parent}"
         )
-    if not raw.is_file() or not raw.stat().st_size:
-        raise ValueError(f"Missing or empty waveform: {raw}. See {stdout_log} and {stderr_log}")
-    return NgspiceResult(proc.returncode, stdout_log, stderr_log, raw, elapsed)
+        if result.error_code == SimErrorCode.EXECUTABLE_NOT_FOUND:
+            raise FileNotFoundError(message)
+        if result.error_code == SimErrorCode.TIMEOUT:
+            raise TimeoutError(message)
+        if result.error_code == SimErrorCode.EMPTY_OR_CORRUPT_RAW:
+            raise ValueError(message)
+        raise RuntimeError(message)
+    return NgspiceResult(0, result.stdout_log, result.stderr_log, result.waveform, result.elapsed_s)
