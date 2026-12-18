@@ -26,7 +26,7 @@ class BuckSimParams(BaseModel):
     mode: Mode
     vin_v: PositiveFloat
     vout_v: PositiveFloat
-    iout_a: PositiveFloat
+    iout_a: float = Field(ge=0)
     fsw_hz: PositiveFloat
     duty: float = Field(gt=0, lt=1)
     synchronous_forced_pwm: bool
@@ -183,6 +183,8 @@ def _drive(p: BuckSimParams) -> str:
 
 def _load(p: BuckSimParams) -> str:
     if p.mode != "load_step":
+        if p.iout_a == 0:
+            return "Iload load 0 0"
         return f"Rload load 0 {p.vout_v / p.iout_a}"
     a, b = p.step_low_a, p.step_high_a
     if p.step_direction == "down":
@@ -292,8 +294,10 @@ def _build(
     ideal = fidelity == "ideal"
     vin = spec.vin_nom_v if vin_v is None else vin_v
     load = spec.iout_max_a if iout_a is None else iout_a
-    if not math.isfinite(vin) or not math.isfinite(load) or vin <= spec.vout_v or load <= 0:
-        raise ValueError("Expected finite Vin > Vout and positive load current")
+    if not math.isfinite(vin) or not math.isfinite(load) or vin <= spec.vout_v or load < 0:
+        raise ValueError("Expected finite Vin > Vout and nonnegative load current")
+    if load == 0 and (ideal or mode != "steady"):
+        raise ValueError("No-load operation requires the parasitic steady-state model")
     ind = d.inductor.selected
     cin, cout = d.input_capacitor, d.output_capacitor
     hs, ls = d.mosfets.high_side.selected, d.mosfets.low_side.selected
@@ -315,7 +319,7 @@ def _build(
         cout.c_eff_total_f,
         dcr + min(rh, rl),
         f,
-        None if mode == "load_step" else spec.vout_v / load,
+        None if mode == "load_step" or load == 0 else spec.vout_v / load,
     )
     step_start = settle + 30 / f if step_start_s is None else step_start_s
     interval = (

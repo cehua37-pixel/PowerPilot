@@ -48,6 +48,7 @@ class SimulationResult(BaseModel):
     expected_stop_s: float | None
     t_end_s: float | None
     points: int | None
+    command: tuple[str, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -170,6 +171,7 @@ def run_checked(
     raw = entry.with_suffix(".raw")
     args = ["-b", entry.name] if lt else ["-b", "-n", "-r", raw.name, entry.name]
     returncode = points = end = None
+    command = ()
     start = perf_counter()
 
     def finish(code: SimErrorCode, detail: str = "") -> SimulationResult:
@@ -187,6 +189,7 @@ def run_checked(
             expected_stop_s=expected_stop_s,
             t_end_s=end,
             points=points,
+            command=command,
         )
         (out / "metrics.json").write_text(result.model_dump_json(indent=2), encoding="utf-8")
         return result
@@ -197,8 +200,11 @@ def run_checked(
             stderr.write((detail + "\n").encode("utf-8"))
             stderr.flush()
         try:
+            exe = executable()
+            # Record the replay command without a machine-specific install prefix.
+            command = (Path(exe).name, *args)
             proc = subprocess.run(
-                [executable(), *args],
+                [exe, *args],
                 cwd=out,
                 stdout=stdout,
                 stderr=stderr,
