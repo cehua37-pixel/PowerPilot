@@ -15,6 +15,7 @@ from powerpilot.design.catalog import (
     nearest_e24,
     next_e24_up,
 )
+from powerpilot.design.engine import BuckDesignResult, design_buck
 from powerpilot.design.losses import (
     LossAnalysisResult,
     PointLossBreakdown,
@@ -35,6 +36,7 @@ from powerpilot.design.operating_point import (
     ParasiticDrops,
     solve_operating_points,
 )
+from powerpilot.design.report import render_design_markdown, write_design_report
 from powerpilot.design.schema import (
     BuckDesignSpec,
     BuckModelAssumptions,
@@ -60,6 +62,7 @@ from powerpilot.design.sizing import (
 __all__ = [
     "E24_MANTISSAS",
     "AuditCategory",
+    "BuckDesignResult",
     "BuckDesignSpec",
     "BuckModelAssumptions",
     "CapacitorSpec",
@@ -92,14 +95,17 @@ __all__ = [
     "Severity",
     "analyze_losses",
     "audit_design_margins",
+    "design_buck",
     "e24_candidates_in_range",
     "load_catalog_from_json",
     "load_default_catalog",
     "nearest_e24",
     "next_e24_up",
+    "render_design_markdown",
     "size_inductor",
     "size_input_capacitor",
     "size_mosfets",
     "size_output_capacitor",
     "solve_operating_points",
+    "write_design_report",
 ]

@@ -23,6 +23,23 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 
 [网表模板](templates/netlists/buck_minimal.cir) 采用 16 µH、47 µF、1.6667 Ω 负载。按 3 A 补偿开关导通电阻与电感 DCR 的压降，固定占空比约 42.417%。最大步长 25 ns，仿真 2 ms。末 100 µs 实测约 5.00017 V、3.00056 A，纹波为 15.586 mV pp 和 0.91868 A pp。模型无软启动、无死区，启动峰值约 7.56 V 和 9.41 A。该示例仅验证开环仿真流程。
 
+## 功率级设计计算书 (`powerpilot design`)
+
+阶段 2 确定性电源计算引擎支持离线完成多输入点稳态占空比与 CCM/DCM 边界求解、L/Cout/Cin/MOSFET 解析计算与溯源器件匹配、分项损耗建模与分级裕量预警，输出可复算的 JSON 与中文 Markdown 计算书（无需联网或模型密钥）。
+
+```powershell
+# 默认标称工况：9～16 V（标称 12 V）-> 5 V / 3 A，200 kHz
+.\.venv\Scripts\powerpilot.exe design
+
+# 自定义宽输入 / 负载工况（所有 CLI 数值均为 SI 基本单位）
+.\.venv\Scripts\powerpilot.exe design --vin-min 20 --vin-nom 24 --vin-max 36 --vout 5 --iout 6 --fsw 200000 --vout-ripple 0.05
+
+# 使用自定义规格 JSON、外部已核验器件库 JSON 及指定输出目录
+.\.venv\Scripts\powerpilot.exe design --spec-json spec.json --catalog-json verified_parts.json --out-dir runs/my_design
+```
+
+等价示例脚本为 `.\.venv\Scripts\python.exe examples/phase2_buck_design.py`。默认在 `runs/phase2_design/<时间戳>/` 下生成 `design_report.json`（严格无 `NaN/Inf` 的 SI 单位结构化快照）与 `design_report.md`（包含输入约束、模型假设与未计入损耗边界、多点占空比/纹波、选型溯源、损耗拆解及分级预警表）。
+
 ## 设计基准与验证方式
 
 标称设计为 12 V 输入、5 V / 3 A 输出、200 kHz 开关频率，验证范围为 9～16 V。目标包括输出纹波 ≤ 50 mV pp、电感电流纹波约 0.9 A pp、满载效率 ≥ 90%、PM ≥ 45°、GM ≥ 10 dB。1 A ↔ 3 A 阶跃的过冲与跌落限于 ±5%，恢复时间 ≤ 200 µs。
