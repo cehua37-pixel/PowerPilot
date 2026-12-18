@@ -12,7 +12,7 @@
 | 阶段 | 完成条件 | 状态 | 自动验证命令 | 实测数值 | 关联 Commit |
 | --- | --- | --- | --- | --- | --- |
 | 1 · 环境与骨架 | 任务 01–10，含双仿真器 RC、EDA 试读和开环 Buck 离线报告 | [x] 通过 | `.\.venv\Scripts\powerpilot.exe demo-buck` | 5.00017 V / 3.00056 A，15.586 mV pp / 0.91868 A pp，CCM，20 项测试通过 | `1d7138f`，分项见下 |
-| 2 · 设计计算 | 校验输入与单位，计算占空比、L/C、器件应力和裕量，可复算标称值选择 | [ ] 待验证 | 待实现 | — | — |
+| 2 · 设计计算 | 校验输入与单位，计算占空比、L/C、器件应力和裕量，可复算标称值选择 | [x] 通过 | `.\.venv\Scripts\powerpilot.exe design` 及 `.\.venv\Scripts\python.exe -m pytest -q` | 计算：标称 12 V 耦合 `D_loss=0.42357`、`dIL=0.9145 A (30.48%)`、16 V `Vout` 精确 RC 纹波 `16.62 mV pp`（上界 `18.70 mV pp`）、输入电容覆盖 `D=0.5` 最坏 `1.509 A @ 10.17 V`、建模效率上界 `97.27%`（16 V 最坏 `97.02%`，不含 36 mW 栅驱动及板级寄生），`15 PASS / 2 WARN / 0 FAIL`，87 项测试通过 | `6e6b3d0`，分项见下 |
 | 3 · 自动仿真 | 参数化网表、批处理、波形解析、指标 JSON 与 LTspice 复核可追溯，失败可定位 | [ ] 待验证 | 待实现 | — | — |
 | 4 · EDA 与实测 | 真实工程读写、原件保护、差异和回读验证通过，开环实板数据可对齐 | [ ] 待验证 | 待实现 | — | — |
 | 5 · 控制与优化 | 模数补偿、环路裕度、阶跃与调参复验有成对证据，头文件系数可核对 | [ ] 待验证 | 待实现 | — | — |
@@ -52,6 +52,27 @@ py -3 -B -c "import sys, importlib; sys.path.insert(0, 'src'); names='design con
 git check-ignore --no-index -- '.env' '.env.local' 'runs/demo/data.raw' '~$.docx'
 git ls-files -- '.env*' '*.key' '*secret*' '*.docx' '*.raw' '*.log' '*.fft' '*.net'
 ```
+
+### 阶段 2 · 2026-12-18 验收记录
+
+在仓库根目录的 PowerShell 中先执行 `$py = '.\.venv\Scripts\python.exe'`。表中数值均标注“计算：”以区别于后续阶段的仿真与实板实测。
+
+| 任务 | 状态 | 自动验证命令 | 实测数值 | 关联 Commit |
+| --- | --- | --- | --- | --- |
+| 11 SI 单位设计与校验 Schema | [x] 通过 | `& $py -m pytest -q tests/test_design_schema_and_op.py` | 45 passed；`BuckDesignSpec` / `BuckModelAssumptions` / `DeratingPolicy` 全 SI 单位、`extra="forbid"`、严格拦截 `NaN/Inf` 与电压/死区冲突 | `00808f8` |
+| 12 多输入点占空比与 CCM/DCM | [x] 通过 | `& $py -m pytest -q tests/test_design_schema_and_op.py` | 计算：9 / 12 / 16 V 理想占空比 `5/9`、`5/12`、`5/16`；代入阶段 1 `demo-buck` 参数 12 V 得 `D_loss=5.09/12`、`dIL=0.91593 A`；轻载 `0.3 A` 判别 `DCM_OR_FCCM_REVERSAL` | `00808f8` |
+| 13 电感计算与 E24 对齐选型 | [x] 通过 | `& $py -m pytest -q tests/test_design_catalog.py tests/test_design_sizing.py` | 计算：标称耦合 `L_target=16.26 µH`、E24 最近 `16 µH` / 向上 `18 µH`，自动选 `IND-E24-16U-8A`（16 V 负容差峰值 `3.677 A`，Isat 利用率 `38.70%`）；5 A / 6 A 灵敏度自动升档 | `91c7f74`、`c1433d7` |
+| 14 输出电容 ESR/容性拆解与偏压选型 | [x] 通过 | `& $py -m pytest -q tests/test_design_catalog.py tests/test_design_sizing.py` | 计算：`esr_max=23.09 mΩ`、`c_min_ripple=27.06 µF`、`c_dyn_ref=51.20 µF`；自动选 `2x CAP-MLCC-22U-25V-1210-X7R`（5 V 偏压 `0.930`、`C_eff=40.92 µF`），16 V 精确 RC `16.62 mV pp` / 上界 `18.70 mV pp` | `91c7f74`、`c1433d7` |
+| 15 输入电容与宽输入 `D=0.5` 最坏点 | [x] 通过 | `& $py -m pytest -q tests/test_design_sizing.py` | 计算：自动捕获 `D=0.5` 最坏点（`10.17 V` 处 `1.509 A >= 1.5 A`，高于 9 V 离散点），`c_in_min=22.32 µF`；自动选 `2x CAP-MLCC-22U-25V-1210-X7R`（16 V 耐压利用率 `64.00%`）；24～36 V 灵敏度自动升档 50 V | `c1433d7` |
+| 16 MOSFET 应力与溯源器件库映射 | [x] 通过 | `& $py -m pytest -q tests/test_design_catalog.py tests/test_design_sizing.py` | 计算：计振铃 `Vds_ring=20.00 V`，HS 最坏 `2.260 A @ 9 V`、LS 最坏 `2.492 A @ 16 V`；自动选 `MOS-N-30V-10M-PDFN3X3` / `MOS-N-30V-6M-PDFN5X6`；`sample_test` 3 颗 `verified_eprj3` 料号零漂移，模板项全部 `lcsc=None` | `91c7f74`、`c1433d7` |
+| 17 MOSFET 导通 / 开关 / 死区损耗 | [x] 通过 | `& $py -m pytest -q tests/test_design_losses_and_margins.py` | 计算：固定参数手算对照 `rel=1e-6` 通过，双边沿死区损耗 CCM 对称退化 `2*Vf*Iout*td*fsw`；标称 12 V 导通 `48.02 + 39.21 mW`、HS 开关 `63.70 mW`、死区 `45.00 mW` | `4c7da8b` |
+| 18 磁性/电容损耗、效率与未计入边界 | [x] 通过 | `& $py -m pytest -q tests/test_design_losses_and_margins.py` | 计算：标称 12 V 建模总损 `420.92 mW`（效率上界 `97.27%`），16 V 最坏 `460.35 mW`（`97.02%`）；独立列示 `p_gate_drive_ref_w=36.00 mW` 且披露 5 类未计入损耗边界 | `4c7da8b` |
+| 19 分级裕量与降额预警校核 | [x] 通过 | `& $py -m pytest -q tests/test_design_losses_and_margins.py` | 计算：17 项校核零硬编码魔法数；标称自动选型 `15 PASS / 2 WARN (light_load_mode, catalog_provenance_notice) / 0 FAIL`；`sample_test` 负样本准确触发电感 Isat/Irms/纹波 `FAIL` 并给建议 | `4c7da8b` |
+| 20 耦合计算引擎、计算书与 CLI | [x] 通过 | `.\.venv\Scripts\powerpilot.exe design` 及 `& $py -m pytest -q tests/test_design_report_and_cli.py` | 计算：闭环耦合复算逐位自洽，输出无 `NaN/Inf` 的 `design_report.json` 与 6 章节 `design_report.md`；20～36 V / 6 A 灵敏度联动及 `--iout` 友好同步通过 | `6e6b3d0` |
+
+本次运行 `runs/phase2_design/20261218_162014_479109/` 生成 `design_report.json` 与 `design_report.md`（重跑会生成新目录，`runs/` 默认不入库）。阶段 2 为纯确定性解析/集总模型计算结果，默认选型器件为 `template_estimate`（`lcsc=None`，投板与 BOM 定型前须替换为本地核验数据手册料号），建模效率为不含栅极驱动（36.00 mW 参考）、控制器静态功耗、$Q_{rr}/C_{\text{oss}}$、电感交流绕组及 PCB 寄生的功率级上界估计；宽输入稳态、实板整机效率、闭环直流精度及双向阶跃动态指标的仿真与实板验收仍留待阶段 3–5 独立完成。
+
+全量复验通过 `& $py -m pytest -q`（87 passed，含阶段 1 全部 20 项回归）、`.\.venv\Scripts\ruff.exe check src tests examples`、`.\.venv\Scripts\ruff.exe format --check src tests examples` 及 `& $py -m pip check`（零新增依赖，`requirements.lock.txt` 零漂移）。
 
 ## 标称指标核对
 

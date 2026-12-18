@@ -355,7 +355,7 @@ def render_design_markdown(result: BuckDesignResult) -> str:
                 f"等效总 ESR `{cin.esr_eff_total_ohm * 1e3:.2f} mΩ`，"
                 f"总额定纹波电流 `{cin.i_rms_rated_total_a:.2f} A` / 利用率 "
                 f"`{_fmt_pct(cin.ripple_current_utilization_ratio)}`，"
-                f"纹波上界 `{cin.v_in_ripple_sum_upper_v * 1e3:.1f} mV pp` ≤ "
+                f"纹波上界 `{cin.v_in_ripple_sum_upper_v * 1e3:.1f} mV pp` vs 限值 "
                 f"`{cin.vin_ripple_max_v * 1e3:.1f} mV pp`，来源 `{cin.selection_source}`）"
             ),
         ]

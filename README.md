@@ -9,7 +9,7 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 - **按指标正向生成**　给定输入范围、输出要求与纹波上限，计算功率级参数，生成工程与仿真网表，逐项验证设计目标。
 - **存量工程故障诊断修复**　从已有嘉立创 EDA 工程复现异常，根据波形和电路机理提出改动，在副本中回写参数并以同一工况复验。
 
-阶段 1 已完成。已验证 [双仿真器 RC 批处理](docs/spice_compatibility.md)、EDA 试读和 ngspice 开环 Buck。自动设计和 Agent 入口仍在后续阶段。参阅 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md)。
+阶段 1–2 已完成。已验证 [双仿真器 RC 批处理](docs/spice_compatibility.md)、EDA 试读、ngspice 开环 Buck，以及离线确定性同步 Buck 功率级计算引擎与 JSON/Markdown 计算书（`powerpilot design`）。多工况自动仿真、EDA 联动回写、闭环补偿和 Agent 入口仍在后续阶段。参阅 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md)。
 
 ## 一键运行同步 Buck
 
