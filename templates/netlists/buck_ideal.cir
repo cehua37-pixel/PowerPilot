@@ -1,0 +1,6 @@
+* L1 reference for ngspice. LTspice adds 1 mOhm to each inductor
+* (including Llead in each capacitor). No simulator-specific overrides.
+Sh hs_d sw gate_hs 0 ideal_h
+Sl ls_d 0 gate_ls 0 ideal_l
+.model ideal_h SW(Ron=$ron_hs_ohm Roff=10Meg Vt=$vth_v Vh=0)
+.model ideal_l SW(Ron=$ron_ls_ohm Roff=10Meg Vt=$vth_v Vh=0)

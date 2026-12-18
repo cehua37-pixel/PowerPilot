@@ -1,0 +1,8 @@
+* Split total commutation loop inductance between the two drain packages.
+Elevel gh sw gate_hs 0 1
+Xhs hs_d gh sw pp_mosfet_sw RON=$ron_hs_ohm QG=$qg_hs_c VF=$vf_hs_v
++ VTH=$vth_v VDRIVE=$vdrive_v RG=$rg_ohm CDS=$cds_f LPKG=$lpkg_h
+Xls ls_d gate_ls 0 pp_mosfet_sw RON=$ron_ls_ohm QG=$qg_ls_c VF=$vf_ls_v
++ VTH=$vth_v VDRIVE=$vdrive_v RG=$rg_ohm CDS=$cds_f LPKG=$lpkg_h
+Rsnub sw snub $r_snub_ohm
+Csnub snub 0 $c_snub_f

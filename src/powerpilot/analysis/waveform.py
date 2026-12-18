@@ -46,7 +46,9 @@ def read_raw(path: Path) -> dict[str, np.ndarray]:
             [("time", "<f8"), ("traces", "<f8" if "double" in flags else "<f4", (width - 1,))]
         )
         rows = np.frombuffer(body, dtype=dtype).reshape(n)
-        wave = dict(zip(names, [rows["time"], *rows["traces"].T], strict=True))
+        # With a nonzero .tran Tstart, LTspice stores relative times plus Offset.
+        time = rows["time"] + float(fields.get("Offset", "0"))
+        wave = dict(zip(names, [time, *rows["traces"].T], strict=True))
     elif binary:
         values = np.frombuffer(body, dtype="<f8").reshape(n, width)
         wave = dict(zip(names, values.T, strict=True))

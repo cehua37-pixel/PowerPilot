@@ -1,0 +1,24 @@
+* PowerPilot open-loop Buck | $mode | $model_fidelity | forced PWM: $synchronous_forced_pwm
+.include "powerpilot_models.lib"
+Vinput source 0 $vin_v
+Vsense_in source vin 0
+$feed
+Xcin vin_bus 0 pp_capacitor C=$cin_f ESR=$esr_in_ohm ESL=$esl_in_h
+
+* Ground-referenced gate commands. High-side VGS is level shifted separately.
+$drive
+Vsense_hs vin_bus hs_d 0
+Vsense_ls sw ls_d 0
+$bridge
+
+Vsense_l sw winding 0
+XL1 winding out pp_inductor L=$inductance_h DCR=$dcr_ohm CPAR=$cpar_f
+Vsense_cout out cap 0
+Xcout cap 0 pp_capacitor C=$cout_f ESR=$esr_out_ohm ESL=$esl_out_h
+Vsense_load out load 0
+$load
+
+.save V(vin) V(vin_bus) V(sw) V(out) V(gate_hs) V(gate_ls)$extra_save
++ I(Vsense_in) I(Vsense_l) I(Vsense_hs) I(Vsense_ls) I(Vsense_cout) I(Vsense_load)
+.tran $max_step_s $expected_stop_s $save_start_s $max_step_s
+.end
