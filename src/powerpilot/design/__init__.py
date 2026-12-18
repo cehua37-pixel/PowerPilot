@@ -15,6 +15,18 @@ from powerpilot.design.catalog import (
     nearest_e24,
     next_e24_up,
 )
+from powerpilot.design.losses import (
+    LossAnalysisResult,
+    PointLossBreakdown,
+    analyze_losses,
+)
+from powerpilot.design.margins import (
+    AuditCategory,
+    MarginAuditResult,
+    MarginCheck,
+    Severity,
+    audit_design_margins,
+)
 from powerpilot.design.operating_point import (
     ConductionMode,
     InductanceSource,
@@ -47,6 +59,7 @@ from powerpilot.design.sizing import (
 
 __all__ = [
     "E24_MANTISSAS",
+    "AuditCategory",
     "BuckDesignSpec",
     "BuckModelAssumptions",
     "CapacitorSpec",
@@ -62,6 +75,9 @@ __all__ = [
     "InductorSpec",
     "InputCapPointStress",
     "InputCapSizingResult",
+    "LossAnalysisResult",
+    "MarginAuditResult",
+    "MarginCheck",
     "MosfetPointStress",
     "MosfetRole",
     "MosfetRoleSelection",
@@ -71,7 +87,11 @@ __all__ = [
     "OperatingPointResult",
     "OutputCapSizingResult",
     "ParasiticDrops",
+    "PointLossBreakdown",
     "SelectionSource",
+    "Severity",
+    "analyze_losses",
+    "audit_design_margins",
     "e24_candidates_in_range",
     "load_catalog_from_json",
     "load_default_catalog",
