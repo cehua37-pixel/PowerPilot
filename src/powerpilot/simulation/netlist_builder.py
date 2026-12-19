@@ -13,7 +13,7 @@ from powerpilot.design.operating_point import _compute_lossy_duty
 _TEMPLATES = Path(__file__).resolve().parents[3] / "templates/netlists"
 Design = BuckDesignResult | str | Path
 Fidelity = Literal["ideal", "parasitic"]
-Mode = Literal["steady", "soft_start", "load_step"]
+Mode = Literal["steady", "soft_start", "hard_start", "load_step"]
 
 
 class BuckSimParams(BaseModel):
@@ -61,6 +61,7 @@ class BuckSimParams(BaseModel):
     expected_stop_s: PositiveFloat
     save_start_s: float = Field(ge=0)
     soft_start_s: PositiveFloat
+    input_ramp_s: PositiveFloat | None = None
     step_start_s: PositiveFloat
     step_interval_s: PositiveFloat
     step_low_a: float = Field(ge=0)
@@ -84,7 +85,9 @@ class BuckSimParams(BaseModel):
             raise ValueError("Both pw_hs and pw_ls must be positive after edges and dead time")
         if self.save_start_s >= self.expected_stop_s:
             raise ValueError("save_start_s must precede expected_stop_s")
-        if self.mode == "soft_start" and self.soft_start_s >= self.expected_stop_s:
+        if self.input_ramp_s is not None and self.input_ramp_s >= self.expected_stop_s:
+            raise ValueError("Input ramp must finish before the transient ends")
+        if self.mode in ("soft_start", "hard_start") and self.soft_start_s >= self.expected_stop_s:
             raise ValueError("Soft-start ramp must finish before the transient ends")
         if self.mode == "load_step":
             last = self.step_start_s + (
@@ -157,7 +160,7 @@ def estimate_settling_time_s(
 
 
 def _drive(p: BuckSimParams) -> str:
-    if p.mode == "soft_start":
+    if p.mode in ("soft_start", "hard_start"):
         low = "gate_ls" if p.synchronous_forced_pwm else "unused_ls"
         drive = (
             f"Xpwm gate_hs {low} pp_pwm_softstart FSW={p.fsw_hz} DUTY_TARGET={p.duty}"
@@ -212,6 +215,7 @@ def _render(p: BuckSimParams) -> SimNetlistBundle:
     )
     text = template("core").substitute(
         values,
+        supply=p.vin_v if p.input_ramp_s is None else f"PWL(0 0 {p.input_ramp_s} {p.vin_v})",
         drive=_drive(p),
         feed=feed,
         bridge=bridge,
@@ -330,7 +334,10 @@ def _build(
     stop = settle + 30 / f
     if mode == "load_step":
         stop = step_start + interval * (2 if step_direction == "both" else 1)
-    elif mode == "soft_start":
+    elif mode in ("soft_start", "hard_start"):
+        if mode == "hard_start":
+            # Same carrier and comparator, full duty command before the first HS pulse.
+            soft_start_s = min(1e-9, (1 - duty) / (4 * f))
         stop += soft_start_s
     if expected_stop_s is not None:
         stop = expected_stop_s
@@ -341,7 +348,7 @@ def _build(
     elif mode == "load_step":
         start = max(0.0, step_start - 30 / f)
     if max_step_s is None:
-        max_step_s = 1 / f / (1000 if mode == "soft_start" else 200)
+        max_step_s = 1 / f / (1000 if mode in ("soft_start", "hard_start") else 200)
     p = BuckSimParams(
         model_fidelity=fidelity,
         mode=mode,
@@ -411,6 +418,11 @@ def build_parasitic_buck_netlist(
 def build_soft_start_netlist(design: Design, **options) -> SimNetlistBundle:
     """Ramp the commanded duty over soft_start_s and save the full startup."""
     return _build(design, "soft_start", "parasitic", **options)
+
+
+def build_hard_start_netlist(design: Design, **options) -> SimNetlistBundle:
+    """Apply the target duty on the very first cycle of the startup carrier."""
+    return _build(design, "hard_start", "parasitic", **options)
 
 
 def build_load_step_netlist(design: Design, **options) -> SimNetlistBundle:

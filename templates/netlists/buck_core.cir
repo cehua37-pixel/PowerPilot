@@ -1,6 +1,6 @@
 * PowerPilot open-loop Buck | $mode | $model_fidelity | forced PWM: $synchronous_forced_pwm
 .include "powerpilot_models.lib"
-Vinput source 0 $vin_v
+Vinput source 0 $supply
 Vsense_in source vin 0
 $feed
 Xcin vin_bus 0 pp_capacitor C=$cin_f ESR=$esr_in_ohm ESL=$esl_in_h

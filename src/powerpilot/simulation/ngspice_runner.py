@@ -25,6 +25,17 @@ def _executable() -> str:
     return find_executable("ngspice_con.exe", "POWERPILOT_NGSPICE_EXE")
 
 
+def binary_wrapper(core: Path) -> Path:
+    """Keep long transient RAWs compact without changing the shared SPICE deck."""
+    wrapper = core.with_name("transient.cir")
+    with wrapper.open("x", encoding="ascii") as stream:
+        stream.write(
+            "* ngspice binary output\n.control\nset filetype=binary\nrun\n"
+            f'write {wrapper.stem}.raw all\nquit\n.endc\n.include "{core.name}"\n.end\n'
+        )
+    return wrapper
+
+
 def run_ngspice_checked(
     netlist: Path,
     output_dir: Path,

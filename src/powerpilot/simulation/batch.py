@@ -14,6 +14,12 @@ from pydantic import BaseModel, ConfigDict, PositiveFloat, field_validator
 
 from powerpilot.analysis.attribution import ConductionResult, RippleAttribution, SwitchNodeResult
 from powerpilot.analysis.metrics import PowerMetrics, StressMetrics, analyze_buck
+from powerpilot.analysis.transient import (
+    LoadStepResult,
+    StartupResult,
+    analyze_load_step,
+    analyze_soft_start,
+)
 from powerpilot.analysis.waveform import SteadyStats, read_raw
 from powerpilot.design import BuckDesignResult, Severity
 from powerpilot.simulation import ltspice_runner, ngspice_runner
@@ -45,6 +51,7 @@ class SimulationCaseSpec(_Record):
     simulator: Simulator = "ngspice"
     timeout_s: PositiveFloat = 60
     search_paths: tuple[Path, ...] = ()
+    analyze_transient: bool = False
 
     @field_validator("case_id")
     @classmethod
@@ -75,6 +82,7 @@ class CaseMetrics(_Record):
     conduction: ConductionResult
     switch_node: SwitchNodeResult
     stress: StressMetrics
+    transient: LoadStepResult | StartupResult | None = None
 
 
 class SimulationCaseRecord(CaseEvidence):
@@ -170,6 +178,35 @@ def _write(path: Path, record: BaseModel) -> None:
     temp.replace(path)
 
 
+def _event_metrics(wave, design: BuckDesignResult, p: BuckSimParams):
+    if p.mode == "load_step" and p.step_direction != "both":
+        a, b = p.step_low_a, p.step_high_a
+        if p.step_direction == "down":
+            a, b = b, a
+        return analyze_load_step(
+            wave,
+            step_start_s=p.step_start_s,
+            edge_s=p.step_edge_s,
+            i_start_a=a,
+            i_end_a=b,
+            fsw_hz=p.fsw_hz,
+            v_target_v=p.vout_v,
+            tol=design.spec.vout_dc_tolerance_ratio,
+            excursion_limit_ratio=design.spec.vout_step_overshoot_max_ratio,
+            recovery_max_s=design.spec.load_step_recovery_max_s,
+        )
+    if p.mode in ("soft_start", "hard_start"):
+        return analyze_soft_start(
+            wave,
+            mode=p.mode,
+            i_sat_a=design.inductor.selected.i_sat_a,
+            fsw_hz=p.fsw_hz,
+            vdrive_v=p.vdrive_v,
+            vout_target_v=p.vout_v,
+        )
+    raise ValueError("Transient analysis requires one independent step or startup")
+
+
 def _execute(
     case: SimulationCaseSpec,
     design: BuckDesignResult,
@@ -191,6 +228,8 @@ def _execute(
     try:
         with TemporaryDirectory() as tmp:
             source = bundle.write(Path(tmp) / "core.cir")
+            if case.analyze_transient and case.simulator == "ngspice":
+                source = ngspice_runner.binary_wrapper(source)
             result = runner(
                 source,
                 directory,
@@ -201,12 +240,16 @@ def _execute(
         code = result.error_code
         message = result.diagnostic or None
         if result.ok:
-            analysis = analyze_buck(read_raw(result.waveform), design, bundle)
+            wave = read_raw(result.waveform)
+            analysis = analyze_buck(wave, design, bundle)
             metrics = CaseMetrics(
                 power=analysis.power,
                 conduction=analysis.conduction,
                 switch_node=analysis.switch_node,
                 stress=analysis.stress,
+                transient=_event_metrics(wave, design, bundle.params_snapshot)
+                if case.analyze_transient
+                else None,
             )
             window = analysis.steady
             attribution = analysis.ripple
