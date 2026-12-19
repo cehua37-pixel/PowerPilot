@@ -64,13 +64,13 @@ _ROLES = {
     name: role
     for role, names in {
         "VIN": ["VIN", "V_IN", "VINPUT"],
-        "GND": ["GND", "PGND", "0"],
+        "GND": ["GND", "PGND", "AGND", "0"],
         "SW": ["SW", "PHASE", "LX"],
         "VOUT": ["VOUT", "V_OUT"],
         "FB": ["FB", "VFB"],
         "COMP": ["COMP"],
-        "GATE_HS": ["GATE_HS", "HG", "HO", "HDRV", "HGATE"],
-        "GATE_LS": ["GATE_LS", "LG", "LO", "LDRV", "LGATE"],
+        "GATE_HS": ["GATE_HS", "GH", "HG", "HO", "HDRV", "HGATE"],
+        "GATE_LS": ["GATE_LS", "GL", "LG", "LO", "LDRV", "LGATE"],
     }.items()
     for name in names
 }
@@ -94,6 +94,25 @@ _EXPECTED = {
     "R": ["Tolerance"],
 }
 _PASSIVES = {"C": "capacitance", "L": "inductance", "R": "resistance"}
+_CUSTOM = {
+    **_PARASITICS,
+    "RON": "resistance",
+    "QG": "charge",
+    "VF": "voltage",
+    "C_EFF": "capacitance",
+    "TR": "time",
+    "TF": "time",
+    "RCORE": "resistance",
+    "CPAR": "capacitance",
+    "RLEAK": "resistance",
+    "ROFF": "resistance",
+    "VTH": "voltage",
+    "VDRIVE": "voltage",
+    "RG": "resistance",
+    "RDS_BODY": "resistance",
+    "CDS": "capacitance",
+    "LPKG": "inductance",
+}
 
 
 def _component(graph, sheet, schematic, cid, attrs, pins):
@@ -113,9 +132,24 @@ def _component(graph, sheet, schematic, cid, attrs, pins):
                     attrs.get(sources[0] if sources else key), quantity
                 )
     for key, raw in attrs.items():
-        if key.startswith("PP_"):
-            parasitics[key] = parse_engineering_value(raw, _PARASITICS.get(key[3:]))
+        if key == "PP_DC_BIAS_FACTOR":
+            try:
+                factor = float(raw or "")
+            except ValueError:
+                factor = None
+            valid = factor is not None and 0 < factor <= 1
+            parasitics[key] = ParsedEngineeringValue(
+                raw=raw,
+                quantity="dimensionless",
+                value_si=factor if valid else None,
+                status="ok" if valid else "unparseable",
+                note=None if valid else "Expected a DC bias factor in (0, 1]",
+            )
+        elif key.startswith("PP_") and key[3:] in _CUSTOM:
+            parasitics[key] = parse_engineering_value(raw, _CUSTOM[key[3:]])
     for key, item in {"Value": parsed, **parasitics}.items():
+        if key == "Value" and kind not in _PASSIVES:
+            continue
         if item.status not in ("missing", "ok"):
             graph.warnings.append(f"{ref}.{key}: {item.status}")
     graph.components.append(

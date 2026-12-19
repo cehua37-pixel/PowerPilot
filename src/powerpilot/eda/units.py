@@ -7,7 +7,16 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 Quantity = Literal[
-    "resistance", "capacitance", "inductance", "voltage", "current", "frequency", "tolerance"
+    "resistance",
+    "capacitance",
+    "inductance",
+    "voltage",
+    "current",
+    "frequency",
+    "tolerance",
+    "charge",
+    "time",
+    "dimensionless",
 ]
 
 
@@ -44,6 +53,8 @@ _UNITS = {
     "A": "current",
     "Hz": "frequency",
     "%": "tolerance",
+    "C": "charge",
+    "s": "time",
 }
 _NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
 
@@ -68,7 +79,7 @@ def parse_engineering_value(
             **fields, status="unit_missing", note="Explicit unit required"
         )
     match = re.fullmatch(
-        rf"(±)?\s*({_NUMBER})\s*(Meg|[pnuµμmkKMG]?)(Ω|(?i:ohms?)|F|H|V|A|Hz|%)", value
+        rf"(±)?\s*({_NUMBER})\s*(Meg|[pnuµμmkKMG]?)(Ω|(?i:ohms?)|F|H|V|A|Hz|%|C|s)", value
     )
     if not match:
         ambiguous = not value.startswith("=") and len(re.findall(_NUMBER, value)) > 1

@@ -15,6 +15,18 @@ from .cli_bridge import (
     verify_project_hashes,
 )
 from .eprj3_reader import Component, iter_records, read_eprj3
+from .model_mapping import (
+    MappedComponent,
+    MappingBlocker,
+    MissingAttributeNotice,
+    NodeVerificationReport,
+    PinMapping,
+    ResolvedParam,
+    SchematicModelMap,
+    build_spice_model_map,
+    verify_key_nodes,
+)
+from .netlist_extractor import ExtractedNetlistResult, extract_buck_netlist
 from .schematic import (
     NetFlagInfo,
     PinConnection,
@@ -30,17 +42,27 @@ __all__ = [
     "BuckTopologyReport",
     "CliProbeReport",
     "Component",
+    "ExtractedNetlistResult",
     "FormatValidationResult",
     "LcedaHeadlessSession",
+    "MappedComponent",
+    "MappingBlocker",
+    "MissingAttributeNotice",
     "NetFlagInfo",
+    "NodeVerificationReport",
     "ParsedEngineeringValue",
     "PinConnection",
+    "PinMapping",
     "ProjectCopyResult",
     "ProjectValidationReport",
+    "ResolvedParam",
     "SchematicComponent",
     "SchematicGraph",
+    "SchematicModelMap",
     "SchematicNet",
+    "build_spice_model_map",
     "copy_eprj3_project",
+    "extract_buck_netlist",
     "find_lceda_pro",
     "identify_buck_topology",
     "iter_records",
@@ -51,5 +73,6 @@ __all__ = [
     "snapshot_project_hashes",
     "validate_eprj3_file",
     "validate_eprj3_project",
+    "verify_key_nodes",
     "verify_project_hashes",
 ]

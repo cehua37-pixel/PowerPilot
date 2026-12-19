@@ -92,6 +92,8 @@ def identify_buck_topology(graph: SchematicGraph) -> BuckTopologyReport:
         elif ref.upper().startswith(("Q", "M")) or "RDS(on)" in c.attributes:
             ambiguous(ref, "cannot uniquely resolve connected MOSFET D/G/S pins")
         for key, item in {"Value": c.parsed_value, **c.parasitics}.items():
+            if key == "Value" and ref[0].upper() not in ("R", "L", "C"):
+                continue
             if item.status in ("unit_missing", "ambiguous", "unparseable"):
                 ambiguous(f"{ref}.{key}", item.status)
 
