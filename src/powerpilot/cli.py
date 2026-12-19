@@ -14,6 +14,8 @@ from pydantic import ValidationError
 
 
 def _build_parser() -> ArgumentParser:
+    from powerpilot.simulation.report import SUITES
+
     parser = ArgumentParser(
         prog="powerpilot",
         description="PowerPilot power supply design and simulation",
@@ -89,6 +91,33 @@ def _build_parser() -> ArgumentParser:
         help="Output directory for design_report.json and design_report.md "
         "(default: runs/phase2_design/<timestamp>/)",
     )
+    sim = commands.add_parser(
+        "simulate", help="Run Buck simulations and write JSON/Markdown reports"
+    )
+    sim.add_argument(
+        "--suite",
+        choices=SUITES,
+        default="full",
+        help="quick runs ideal and parasitic nominal ngspice cases",
+    )
+    sim.add_argument("--design-json", type=Path, help="Phase-2 design_report.json")
+    sim.add_argument(
+        "--skip-ltspice",
+        action="store_true",
+        help="Report ngspice only, without an agreement verdict",
+    )
+    sim.add_argument(
+        "--out-dir", type=Path, help="New or empty directory (default runs/phase3_sim/<timestamp>)"
+    )
+    for option, unit in (
+        ("vin-min", "V"),
+        ("vin-nom", "V"),
+        ("vin-max", "V"),
+        ("vout", "V"),
+        ("iout", "A"),
+        ("fsw", "Hz"),
+    ):
+        sim.add_argument("--" + option, type=float, metavar=unit)
     return parser
 
 
@@ -198,6 +227,106 @@ def _run_design_command(args: Namespace) -> int:
     return 0
 
 
+def _run_simulate_command(args: Namespace) -> int:
+    from powerpilot.design import BuckDesignResult, BuckDesignSpec, design_buck
+    from powerpilot.simulation.report import default_output_dir, run_simulation_suite
+
+    out = args.out_dir or default_output_dir()
+    try:
+        fields = {
+            "vin_min_v": args.vin_min,
+            "vin_nom_v": args.vin_nom,
+            "vin_max_v": args.vin_max,
+            "vout_v": args.vout,
+            "iout_max_a": args.iout,
+            "fsw_hz": args.fsw,
+        }
+        overrides = {k: v for k, v in fields.items() if v is not None}
+        if args.design_json is not None:
+            if overrides:
+                raise ValueError("--design-json cannot be combined with design overrides")
+            design = BuckDesignResult.model_validate_json(args.design_json.read_bytes())
+        else:
+            if args.iout is not None:
+                overrides.update(
+                    iout_step_high_a=args.iout,
+                    iout_step_low_a=min(1.0, args.iout / 3),
+                    iout_min_a=min(0.3, 0.1 * args.iout),
+                )
+            design = design_buck(BuckDesignSpec.model_validate(overrides))
+        report = run_simulation_suite(
+            design,
+            out,
+            suite=args.suite,
+            skip_ltspice=args.skip_ltspice,
+            design_source=args.design_json.name if args.design_json else "design_buck()",
+        )
+    except (OSError, ValueError, LookupError, RuntimeError, ArithmeticError) as exc:
+        print(f"Simulation error: {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"{args.suite} / open_loop: {report.success_count} successful, {report.failed_count} failed"
+    )
+    for record in (report.ideal, report.parasitic):
+        if record and record.window:
+            w = record.window
+            print(
+                f"{record.inputs.model_fidelity}: Vout={w.vout_avg_v:.5f} V, "
+                f"ripple={w.vout_ripple_pp_v * 1e3:.3f} mV ({record.attribution.ripple_dominant_cause}), "
+                f"dIL={w.il_ripple_pp_a:.4f} A"
+            )
+    for sweep in (report.vin_sweep, report.load_sweep):
+        if sweep:
+            for key, point in sweep.worst_cases.items():
+                if point:
+                    print(
+                        f"{sweep.axis} worst {key}={point.value:.6g} @ {point.vin_v:g} V / {point.iout_a:g} A"
+                    )
+            for p in sweep.points:
+                if p.stress_flags and p.stress_flags.get("ls_vds_v") == "FAIL":
+                    print(f"WARNING: {p.vin_v:g} V ls_vds_v FAIL ({p.v_sw_max_v:.3f} V)")
+    if report.load_step:
+        for step in (report.load_step.step_up, report.load_step.step_down):
+            if step:
+                time = (
+                    "not recovered"
+                    if step.recovery_time_s is None
+                    else f"{step.recovery_time_s * 1e6:.2f} us"
+                )
+                print(f"{step.direction}: {time}, recovery_spec_pass={step.recovery_spec_pass}")
+    if report.soft_start and report.soft_start.soft_start:
+        soft = report.soft_start.soft_start
+        print(
+            f"Soft start: peak {soft.vout_startup_peak_v:.4f} V, inrush {soft.il_inrush_peak_a:.4f} A"
+        )
+    cross = report.cross_verify
+    if cross:
+        if cross.ltspice_skipped:
+            print("LTspice skipped; agreement not assessed")
+        else:
+            print(
+                "ngspice vs LTspice: "
+                + ", ".join(
+                    f"{k}={r.ng_vs_lt_pct:.4f}%"
+                    for k, r in cross.comparisons.items()
+                    if r.ng_vs_lt_pct is not None
+                )
+            )
+            print(f"agreement_pass={cross.agreement_pass}")
+    for name in ("sim_report.json", "sim_report.md"):
+        print(out / name)
+    for case in report.evidence:
+        if case.status == "failed":
+            print(
+                f"{case.run_id}: {case.error_code.value} {case.error_message} ({case.stderr_log})",
+                file=sys.stderr,
+            )
+    if cross and cross.agreement_pass is False:
+        print("Cross verification failed. See sim_report.md for details.", file=sys.stderr)
+        return 1
+    return 1 if report.failed_count else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -208,6 +337,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "design":
         return _run_design_command(args)
+    if args.command == "simulate":
+        return _run_simulate_command(args)
     parser.print_help()
     return 0
 

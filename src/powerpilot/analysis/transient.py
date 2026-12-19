@@ -41,6 +41,7 @@ class LoadStepResult(_Transient):
     excursion_spec_pass: bool
     recovered: bool
     t_enter_s: float | None
+    first_reexit_s: float | None = None
     recovery_time_s: float | None
     recovery_spec_pass: bool
     settling_to_post_dc_time_s: float | None
@@ -102,7 +103,12 @@ def _held_entry(t, v, target, tol, hold):
     if side[-1] == 0:
         exits = np.r_[exits, t[-1]]
     good = np.flatnonzero(exits - entries >= hold - 8 * np.spacing(t[-1]))
-    return float(entries[good[0]]) if len(good) else None
+    if not len(good):
+        return None, None
+    index = good[0]
+    # A clipped interval ending in band gives no evidence of a later exit.
+    reexit = None if side[-1] == 0 and index == len(exits) - 1 else float(exits[index])
+    return float(entries[index]), reexit
 
 
 def _first_rise(t, signal, level):
@@ -184,9 +190,9 @@ def analyze_load_step(
     low, high = float(min(corner, v[j:].min())), float(max(corner, v[j:].max()))
     k = t.searchsorted(mid, side="right")
     clock, voltage = np.r_[mid, t[k:]], np.r_[np.interp(mid, t, v), v[k:]]
-    entered = _held_entry(clock, voltage, v_target_v, tol, hold)
+    entered, reexit = _held_entry(clock, voltage, v_target_v, tol, hold)
     elapsed = None if entered is None else entered - mid
-    settled = None if post_v is None else _held_entry(clock, voltage, post_v, tol, hold)
+    settled = None if post_v is None else _held_entry(clock, voltage, post_v, tol, hold)[0]
     return LoadStepResult(
         direction="step_up" if i_end_a > i_start_a else "step_down",
         i_start_a=i_start_a,
@@ -214,6 +220,7 @@ def analyze_load_step(
         and high <= v_target_v * (1 + excursion_limit_ratio),
         recovered=entered is not None,
         t_enter_s=entered,
+        first_reexit_s=reexit,
         recovery_time_s=elapsed,
         recovery_spec_pass=elapsed is not None and elapsed <= recovery_max_s + 8 * math.ulp(t[-1]),
         settling_to_post_dc_time_s=None if settled is None else settled - mid,

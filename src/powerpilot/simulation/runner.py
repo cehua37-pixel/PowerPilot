@@ -212,10 +212,12 @@ def run_checked(
                 check=False,
             )
             returncode = proc.returncode
-        except (OSError, subprocess.TimeoutExpired) as exc:
+        except subprocess.TimeoutExpired:
+            detail = f"{command[0]} timed out after {timeout:g} s"
+            stderr.write((detail + "\n").encode("utf-8"))
+            return finish(SimErrorCode.TIMEOUT, detail)
+        except OSError as exc:
             stderr.write(f"{exc}\n".encode())
-            if isinstance(exc, subprocess.TimeoutExpired):
-                return finish(SimErrorCode.TIMEOUT, str(exc))
             if isinstance(exc, FileNotFoundError):
                 return finish(SimErrorCode.EXECUTABLE_NOT_FOUND, str(exc))
             return finish(SimErrorCode.SIMULATOR_RUNTIME_ERROR, str(exc))

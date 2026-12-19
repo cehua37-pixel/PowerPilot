@@ -317,6 +317,17 @@ def run_batch(
     batch_id: str | None = None,
 ) -> BatchExecutionSummary:
     """Execute in order in a new output_dir/batch_id, never reusing an old run."""
+    name = _identifier(batch_id) if batch_id is not None else f"batch_{uuid4().hex}"
+    return _run_batch_at(design, cases, Path(output_dir).resolve() / name)
+
+
+def _run_batch_at(
+    design: BuckDesignResult,
+    cases: Iterable[SimulationCaseSpec],
+    root: Path,
+    *,
+    allow_empty_dir: bool = False,
+) -> BatchExecutionSummary:
     start = perf_counter()
     specs = list(cases)
     ids = {_identifier(case.case_id).casefold() for case in specs}
@@ -324,15 +335,15 @@ def run_batch(
         raise ValueError("Batch needs nonempty, unique case IDs ignoring case")
     if any(name.endswith((".json", ".tmp")) for name in ids):
         raise ValueError("Case ID conflicts with a batch artifact")
-    name = _identifier(batch_id) if batch_id is not None else f"batch_{uuid4().hex}"
-    root = Path(output_dir).resolve() / name
-    root.mkdir(parents=True, exist_ok=False)
+    root.mkdir(parents=True, exist_ok=allow_empty_dir)
+    if any(root.iterdir()):
+        raise FileExistsError(f"Batch directory must be empty: {root}")
     commit, dirty = _revision()
     _write(root / "design_report.json", design)
     evidence = [_execute(case, design, root, commit, dirty) for case in specs]
     successes = sum(case.status == "success" for case in evidence)
     summary = BatchExecutionSummary(
-        batch_id=name,
+        batch_id=root.name,
         batch_dir=root,
         git_commit=commit,
         git_dirty=dirty,
