@@ -14,6 +14,8 @@ from .cli_bridge import (
     validate_eprj3_project,
     verify_project_hashes,
 )
+from .diff import AttributeChange, ComponentDiff, NetDiff, ProjectDiffReport, diff_eprj3_projects
+from .eprj3_editor import ComponentParamEdit, EditExecutionResult, edit_eprj3_copy
 from .eprj3_reader import Component, iter_records, read_eprj3
 from .model_mapping import (
     MappedComponent,
@@ -39,21 +41,27 @@ from .topology import BuckTopologyReport, identify_buck_topology
 from .units import ParsedEngineeringValue, parse_engineering_value
 
 __all__ = [
+    "AttributeChange",
     "BuckTopologyReport",
     "CliProbeReport",
     "Component",
+    "ComponentDiff",
+    "ComponentParamEdit",
+    "EditExecutionResult",
     "ExtractedNetlistResult",
     "FormatValidationResult",
     "LcedaHeadlessSession",
     "MappedComponent",
     "MappingBlocker",
     "MissingAttributeNotice",
+    "NetDiff",
     "NetFlagInfo",
     "NodeVerificationReport",
     "ParsedEngineeringValue",
     "PinConnection",
     "PinMapping",
     "ProjectCopyResult",
+    "ProjectDiffReport",
     "ProjectValidationReport",
     "ResolvedParam",
     "SchematicComponent",
@@ -62,6 +70,8 @@ __all__ = [
     "SchematicNet",
     "build_spice_model_map",
     "copy_eprj3_project",
+    "diff_eprj3_projects",
+    "edit_eprj3_copy",
     "extract_buck_netlist",
     "find_lceda_pro",
     "identify_buck_topology",
