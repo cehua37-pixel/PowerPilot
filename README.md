@@ -9,7 +9,7 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 - **按指标正向生成**　给定输入范围、输出要求与纹波上限，计算功率级参数，生成工程与仿真网表，逐项验证设计目标。
 - **存量工程故障诊断修复**　从已有嘉立创 EDA 工程复现异常，根据波形和电路机理提出改动，在副本中回写参数并以同一工况复验。
 
-阶段 1–2 已完成。已验证 [双仿真器 RC 批处理](docs/spice_compatibility.md)、EDA 试读、ngspice 开环 Buck，以及离线确定性同步 Buck 功率级计算引擎与 JSON/Markdown 计算书（`powerpilot design`）。多工况自动仿真、EDA 联动回写、闭环补偿和 Agent 入口仍在后续阶段。参阅 [项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md) 和 [贡献规范](docs/CONTRIBUTING.md)。
+阶段 1–3 已验收通过。已验证本地工具链、EDA 试读、开环 Buck 示例、确定性功率级设计计算和[双仿真器自动复核](docs/spice_compatibility.md)。EDA 联动回写、实板对标、闭环补偿和 Agent 入口留待后续阶段。参阅[项目范围](docs/project_scope.md)、[验收清单](ACCEPTANCE.md)和[贡献规范](docs/CONTRIBUTING.md)。
 
 ## 一键运行同步 Buck
 
@@ -40,11 +40,23 @@ PowerPilot 面向同步 Buck 降压电源的设计和调试。首版从两个问
 
 等价示例脚本为 `.\.venv\Scripts\python.exe examples/phase2_buck_design.py`。默认在 `runs/phase2_design/<时间戳>/` 下生成 `design_report.json`（严格无 `NaN/Inf` 的 SI 单位结构化快照）与 `design_report.md`（包含输入约束、模型假设与未计入损耗边界、多点占空比/纹波、选型溯源、损耗拆解及分级预警表）。
 
+## 开环功率级自动仿真 (`powerpilot simulate`)
+
+在仓库根目录确认能定位 `ngspice_con.exe` 和 `LTspice.exe`，然后运行全套仿真。默认使用阶段 2 的标称设计，无需预先生成计算书。
+
+```powershell
+.\.venv\Scripts\powerpilot.exe simulate --suite full
+```
+
+全套覆盖理想基准、寄生与死区、宽输入和负载扫描、双向阶跃、软硬启动对照及 LTspice 交叉复核。每次在 `runs/phase3_sim/<时间戳>/` 生成 `sim_report.md` 和 `sim_report.json`，可从报告追溯到每个工况的网表、日志、RAW 和指标。也可用 `--design-json` 指定阶段 2 生成的 `design_report.json`。
+
+阶段 3 终验的 15 个工况均执行成功。16 V 输入时低边 MOSFET 峰值 25.144 V 超过 24 V 降额限值，开环双向阶跃也超限。闭环性能和实板效率仍待验证。
+
 ## 设计基准与验证方式
 
 标称设计为 12 V 输入、5 V / 3 A 输出、200 kHz 开关频率，验证范围为 9～16 V。目标包括输出纹波 ≤ 50 mV pp、电感电流纹波约 0.9 A pp、满载效率 ≥ 90%、PM ≥ 45°、GM ≥ 10 dB。1 A ↔ 3 A 阶跃的过冲与跌落限于 ±5%，恢复时间 ≤ 200 µs。
 
-大模型负责理解需求和调用工具，确定性模块负责计算、仿真、判定和保存证据。计划用 ngspice 批处理、LTspice 交叉验证、嘉立创 EDA 专业版 CLI 读写工程副本。已有 F280049C 开环实板仅用于对标。最终以三个案例展示稳态与实板对标、宽输入故障修复、双向阶跃与模数补偿。
+大模型负责理解需求和调用工具，确定性模块负责计算、仿真、判定和保存证据。现已支持 ngspice 批处理和 LTspice 交叉验证，后续计划通过嘉立创 EDA 专业版 CLI 读写工程副本。已有 F280049C 开环实板仅用于对标。最终以三个案例展示稳态与实板对标、宽输入故障修复、双向阶跃与模数补偿。
 
 ## Windows 本地检查
 
@@ -78,7 +90,7 @@ Get-Command ngspice_con.exe, LTspice.exe, lceda-pro.exe | Select-Object Name, So
 .\.venv\Scripts\python.exe -X utf8 -c "from powerpilot.eda.eprj3_reader import read_eprj3; print([(c.designator, c.value, c.lcsc) for c in read_eprj3('templates/sample_test')])"
 ```
 
-若 PATH 中找不到 ngspice，可在本地 `.env` 设置 `POWERPILOT_NGSPICE_EXE` 为其完整路径。其余配置名暂时预留。每次测试独立保存网表、日志、原始波形和 JSON 指标。`runs/` 默认不入库。
+若 PATH 中找不到仿真器，可在本地 `.env` 中分别设置 `POWERPILOT_NGSPICE_EXE` 和 `POWERPILOT_LTSPICE_EXE` 指向对应的可执行文件。每次测试独立保存网表、日志、原始波形和 JSON 指标。`runs/` 默认不入库。
 
 ## 目录导航
 

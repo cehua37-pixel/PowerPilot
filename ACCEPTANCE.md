@@ -13,7 +13,7 @@
 | --- | --- | --- | --- | --- | --- |
 | 1 · 环境与骨架 | 任务 01–10，含双仿真器 RC、EDA 试读和开环 Buck 离线报告 | [x] 通过 | `.\.venv\Scripts\powerpilot.exe demo-buck` | 5.00017 V / 3.00056 A，15.586 mV pp / 0.91868 A pp，CCM，20 项测试通过 | `1d7138f`，分项见下 |
 | 2 · 设计计算 | 校验输入与单位，计算占空比、L/C、器件应力和裕量，可复算标称值选择 | [x] 通过 | `.\.venv\Scripts\powerpilot.exe design` 及 `.\.venv\Scripts\python.exe -m pytest -q` | 计算：标称 12 V 耦合 `D_loss=0.42357`、`dIL=0.9145 A (30.48%)`、16 V `Vout` 精确 RC 纹波 `16.62 mV pp`（上界 `18.70 mV pp`）、输入电容覆盖 `D=0.5` 最坏 `1.509 A @ 10.17 V`、建模效率上界 `97.27%`（16 V 最坏 `97.02%`，不含 36 mW 栅驱动及板级寄生），`15 PASS / 2 WARN / 0 FAIL`，87 项测试通过 | `6e6b3d0`，分项见下 |
-| 3 · 自动仿真 | 参数化网表、批处理、波形解析、指标 JSON 与 LTspice 复核可追溯，失败可定位 | [ ] 待验证 | 待实现 | — | — |
+| 3 · 自动仿真 | 参数化网表、批处理、波形解析、指标 JSON 与 LTspice 复核可追溯，失败可定位 | [x] 通过 | `.\.venv\Scripts\powerpilot.exe simulate --suite full` 及 `.\.venv\Scripts\python.exe -m pytest -q` | 仿真（开环功率级）：15/15 执行成功、全套稳态收敛；理想基准 vs L1 最大偏差 `0.2167%`；标称寄生 `Vout=4.98123 V`、`ESR` 反演 `2.000 mΩ`（`capacitive_dominant`，`R²=0.99974`）；双端 `ngspice` vs `LTspice` `agreement_pass=True`（最大必验偏差 `0.8039%`）；软启动过冲降 `97.01%` / 冲击电流降 `59.20%`；保留 `16 V` `ls_vds_v=FAIL`（`25.144 V > 24 V`）、开环阶跃超限、端点 `il_ripple_ratio` 及 `Cin` 刚性源边界；`186` 项测试通过 | `cd8a5c8`，分项见下 |
 | 4 · EDA 与实测 | 真实工程读写、原件保护、差异和回读验证通过，开环实板数据可对齐 | [ ] 待验证 | 待实现 | — | — |
 | 5 · 控制与优化 | 模数补偿、环路裕度、阶跃与调参复验有成对证据，头文件系数可核对 | [ ] 待验证 | 待实现 | — | — |
 | 6 · Agent 与多模型 | 两入口可经 MCP 或 Skill 调用，固定案例跨厂商复测，无模型时引擎可独立运行 | [ ] 待验证 | 待实现 | — | — |
@@ -73,6 +73,44 @@ git ls-files -- '.env*' '*.key' '*secret*' '*.docx' '*.raw' '*.log' '*.fft' '*.n
 本次运行 `runs/phase2_design/20261218_162014_479109/` 生成 `design_report.json` 与 `design_report.md`（重跑会生成新目录，`runs/` 默认不入库）。阶段 2 为纯确定性解析/集总模型计算结果，默认选型器件为 `template_estimate`（`lcsc=None`，投板与 BOM 定型前须替换为本地核验数据手册料号），建模效率为不含栅极驱动（36.00 mW 参考）、控制器静态功耗、$Q_{rr}/C_{\text{oss}}$、电感交流绕组及 PCB 寄生的功率级上界估计；宽输入稳态、实板整机效率、闭环直流精度及双向阶跃动态指标的仿真与实板验收仍留待阶段 3–5 独立完成。
 
 全量复验通过 `& $py -m pytest -q`（87 passed，含阶段 1 全部 20 项回归）、`.\.venv\Scripts\ruff.exe check src tests examples`、`.\.venv\Scripts\ruff.exe format --check src tests examples` 及 `& $py -m pip check`（零新增依赖，`requirements.lock.txt` 零漂移）。
+
+### 阶段 3 · 2026-12-19 验收记录
+
+阶段 3 验收范围为开环功率级的自动仿真、测量、告警与证据复核。表中 `[x] 通过` 表示对应任务已通过独立实机终验，电气超限仍按原判据记录。以下命令在仓库根目录的 PowerShell 中执行。
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+$pp = '.\.venv\Scripts\powerpilot.exe'
+```
+
+| 任务 | 状态 | 自动验证命令 | 实测数值 | 关联 Commit |
+| --- | --- | --- | --- | --- |
+| 21 参数化功率器件宏模型 | [x] 通过 | `& $py -m pytest -q tests/test_sim_models_and_runners.py` | `powerpilot_models.lib` v1.0.0 的电感、电容、MOSFET 开关及软启动 PWM 共 4 个子电路在 ngspice 47 和 LTspice 26.1.1 均通过器件与启动测试 | `8423d12` |
+| 22 设计驱动的理想 Buck 基准 | [x] 通过 | `& $pp simulate --suite ideal` | 标称 12 V、3 A、200 kHz 下，输出均值 4.99992 V、电感均值 2.99996 A，纹波分别为 13.950 mV pp、0.91343 A pp，四项相对 L1 最大偏差 0.2167% | `97a8d6c` |
+| 23 寄生参数与功率回路 | [x] 通过 | `& $py -m pytest -q tests/test_sim_netlist_and_fidelity.py` | 标称 16 µH、Cout 有效值 40.92 µF、回路寄生电感 5 nH，寄生与死区模型输出均值 4.98123 V，较理想基准降低 18.697 mV | `97a8d6c` |
+| 24 互补 PWM、死区与 SW 过冲 | [x] 通过 | `& $py -m pytest -q tests/test_sim_netlist_and_fidelity.py::test_parasitics_dead_time_and_overshoot` | 标称有效占空比 42.3664%，HL / LH 死区均为 50.00 ns，未检出直通，SW 峰值 18.712 V | `97a8d6c` |
+| 25 双端执行器与批处理隔离 | [x] 通过 | `& $py -m pytest -q tests/test_sim_models_and_runners.py tests/test_sim_batch_and_sweeps.py::test_batch_fault_isolation` | 全套 15/15 执行成功。另行注入缺失模型、语法错误、不收敛、超时及瞬态截断等故障，失败工况独立留档，后续工况正常执行 | `8423d12`、`3ba2a98` |
+| 26 统一 RAW 解析与稳态窗 | [x] 通过 | `& $py -m pytest -q tests/test_sim_waveform_and_attribution.py` | 标称寄生 RAW 分别为 ngspice 16,140 点、LTspice 23,857 点。15 个工况的末窗均收敛，标称 ngspice 逐周期最坏纹波 13.623 mV pp、0.91584 A pp | `234f9d5` |
+| 27 纹波物理归因与导通模式 | [x] 通过 | `& $py -m pytest -q tests/test_sim_waveform_and_attribution.py` | 标称 `capacitive_dominant`，反演 ESR 2.000 mΩ、Ceff 42.32 µF、R²=0.99974。ESR、容值、残差分量依次为 1.829、13.476、0.700 mV pp | `234f9d5` |
+| 28 功率、效率与降额应力 | [x] 通过 | `& $py -m pytest -q tests/test_sim_waveform_and_attribution.py` | 标称输入 15.226 W、输出 14.888 W、功率级效率 97.7805%。16 V 时低边 VDS 峰值 25.144 V，超过 24 V 降额线，`ls_vds_v=FAIL` | `234f9d5` |
+| 29 宽输入扫描 | [x] 通过 | `& $pp simulate --suite vin-sweep` | 9 / 12 / 16 V 满载均收敛，输出纹波依次为 10.296 / 13.629 / 16.085 mV pp。16 V 电感纹波最大 1.0840 A pp，SW 峰值最高 25.144 V | `3ba2a98` |
+| 30 全负载扫描 | [x] 通过 | `& $pp simulate --suite load-sweep` | 12 V 下 0.3 / 0.5 / 1 / 2 / 3 A 共 5 点均收敛。0.3 A 检出 `FCCM_REVERSE`，输出纹波最大 13.914 mV pp，其余 4 点均为 CCM | `3ba2a98` |
+| 31 双向负载阶跃 | [x] 通过 | `& $pp simulate --suite load-step` | 升载 1 → 3 A 最低 3.7818 V、恢复 2805.41 µs。卸载 3 → 1 A 最高 6.2461 V、恢复 1533.07 µs。两向开环幅度与恢复时间均超限 | `1f1b593` |
+| 32 软启动与硬启动对照 | [x] 通过 | `& $pp simulate --suite soft-start` | 零初态、1 ms 软启动，10%～90% 上升时间 810.65 µs。硬启动到软启动的电压峰值从 7.5057 降至 5.0749 V，电感峰值从 8.9124 降至 3.6360 A，过冲降低 97.01%，冲击电流降低 59.20% | `1f1b593` |
+| 33 LTspice 交叉复核、综合报告与 CLI | [x] 通过 | `& $pp simulate --suite full` 及 `& $py -m pytest -q tests/test_sim_cross_verify_and_cli.py` | 同网表、同模型，`agreement_pass=True`。输出均值、电感均值、电感纹波、输出纹波双端相对偏差依次为 0.1161%、0.1161%、0.0175%、0.8039%。综合报告收录 15 份工况证据 | `cd8a5c8` |
+
+**终验证据**保存在本地 `runs/phase3_sim/20261219_152310_491427/`，对应 `cd8a5c8`，`git_dirty=false`。`design_report.json` 保存设计快照，`sim_report.md` 与 `sim_report.json` 以相对 POSIX 路径索引各工况网表、模型副本、日志、RAW 和 `metrics.json`。`cross-verify/cross_verify.json` 保存三方对照。重跑会生成新目录，原始产物不入库。
+
+**测量口径与模型边界**
+
+- 全套为 `control_mode="open_loop"`。除双端对照外，表中仿真值取自 ngspice。稳态取末端连续 20 个完整开关周期（200 kHz 下 100 µs），时间加权积分，分别记录全窗峰峰值与逐周期最坏值。末窗收敛只反映波形稳定性。
+- 理想模型仅对标 L1。寄生模型以 `V(vin) × I(Vsense_in)` 和 `V(out) × I(Vsense_load)` 的时间均值计算输入、输出功率，计入馈线、热态导通、电感 DCR、电容 ESR、体二极管、CDS 和吸收回路。阶段 2 理论另含估算铁损和开关交叠损耗。仿真未完整覆盖铁损、真实开关交叠、反向恢复、栅极驱动、控制器静态及板级损耗。`can_claim_hardware_efficiency_pass=false`，实板满载效率 ≥ 90% 待验证。
+- 标称满载电感纹波比 30.53%，落在 25%～35% 目标带内。固定电感下 9 V / 16 V 分别为 23.07% / 36.13%，两端保留 `il_ripple_ratio=FAIL`。`pp_mosfet_sw` 阶跃开关可能保守高估 di/dt 过冲，16 V 仍保留低边耐压告警。宽输入全范围达标待验证。
+- 刚性输入源只有 `Rfeed=5 mΩ`，无馈线电感。标称 Cin 仿真 RMS 约 0.429 A，选型仍按阶段 2 最坏 1.509 A 校验。
+- LTspice 默认给每个 L 附加 1 mΩ，Cout 等效 ESR 从 2 增至 3 mΩ，主电流通路约增加 2 mΩ。标称 LTspice 输出均值较 ngspice 低 5.777 mV。双端相对偏差以 LTspice 为分母，直流、电感纹波、输出纹波分别要求小于 0.5%、3%、5%，SW 峰值与建模效率仅作参考。详见[双端兼容性记录](docs/spice_compatibility.md)。
+- 双向阶跃分别从独立稳态起步，实测边沿均为 5 µs。从边沿中点计至首次进入 5 V ±1% 且连续保持至少 10 周期（50 µs）的入带时刻。升载和卸载首次合格入带后分别保持 103.59 µs 和 78.31 µs，随后再次越界。两向均超过 ±5% 幅度和 200 µs 恢复限制。闭环稳压、PM/GM、阶跃达标、实板对标及 A/B/C 案例仍待独立验证。
+
+全量复验 `& $py -m pytest -q` 得到 186 passed、0 skipped。`.\.venv\Scripts\ruff.exe check src tests examples`、`.\.venv\Scripts\ruff.exe format --check src tests examples` 和 `& $py -m pip check` 均通过。
 
 ## 标称指标核对
 
