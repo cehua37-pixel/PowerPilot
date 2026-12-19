@@ -148,6 +148,18 @@ def _build_parser() -> ArgumentParser:
         "--fault", choices=("high_esr", "low_cout", "low_inductance"), default="high_esr"
     )
     eda_case_b.add_argument("--out-dir", type=Path, default=None)
+
+    bench = commands.add_parser(
+        "bench", help="Validate real oscilloscope captures and align against open-loop simulation"
+    )
+    bench_sub = bench.add_subparsers(dest="bench_command")
+    bench_val = bench_sub.add_parser("validate", help="Validate a bench capture folder")
+    bench_val.add_argument("--dir", dest="capture_dir", type=Path, required=True)
+    bench_align = bench_sub.add_parser(
+        "align", help="Align a validated bench capture with matched open-loop simulation"
+    )
+    bench_align.add_argument("--dir", dest="capture_dir", type=Path, required=True)
+    bench_align.add_argument("--out-dir", type=Path, default=None)
     return parser
 
 
@@ -423,6 +435,45 @@ def _run_eda_command(args: Namespace) -> int:
     return 2
 
 
+def _run_bench_command(args: Namespace) -> int:
+    from powerpilot.analysis.measurement import (
+        align_bench_with_simulation,
+        default_bench_dir,
+        validate_bench_capture,
+    )
+
+    try:
+        if args.bench_command == "validate":
+            rep = validate_bench_capture(args.capture_dir)
+            print(
+                f"Bench validate ({rep.capture_id}): ok={rep.ok} | "
+                f"evidence={rep.evidence_status} | warnings={len(rep.warnings)}"
+            )
+            for w in rep.warnings:
+                print(f"  WARN: {w}")
+            return 0 if rep.ok else 1
+        if args.bench_command == "align":
+            out = args.out_dir or default_bench_dir(args.capture_dir.name)
+            rep = align_bench_with_simulation(args.capture_dir, out)
+            print(
+                f"Bench align ({rep.capture_id} / open_loop): evidence={rep.evidence_status} | "
+                f"closed_loop_pass={rep.can_claim_closed_loop_pass}"
+            )
+            for d in rep.deviations:
+                if d.measured is not None and d.simulated is not None:
+                    print(
+                        f"  {d.metric}: meas={d.measured:.4f} vs sim={d.simulated:.4f} {d.unit} "
+                        f"({d.rel_diff_pct:.2f}%)"
+                    )
+            print(out / "bench_alignment.md")
+            return 0
+    except (OSError, ValueError, RuntimeError, ValidationError) as exc:
+        print(f"Bench error: {exc}", file=sys.stderr)
+        return 2
+    print("Usage: powerpilot bench {validate|align} --dir <capture_dir>", file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -437,6 +488,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_simulate_command(args)
     if args.command == "eda":
         return _run_eda_command(args)
+    if args.command == "bench":
+        return _run_bench_command(args)
     parser.print_help()
     return 0
 

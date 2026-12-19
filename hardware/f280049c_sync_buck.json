@@ -1,0 +1,31 @@
+{
+  "board_id": "f280049c_sync_buck_v1",
+  "controller": "TMS320F280049C",
+  "topology": "synchronous_buck",
+  "control_mode": "open_loop",
+  "verification_status": "TBD_LAB_VERIFY",
+  "boundary_note": "开环同步 Buck 实板，仅用于开环功率级对标，不能证明闭环稳定性或闭环负载阶跃达标。",
+  "power_stage": {
+    "vin_rated_range_v": null,
+    "vout_nominal_v": null,
+    "iout_max_a": null,
+    "fsw_hz": null,
+    "dead_time_hl_s": null,
+    "dead_time_lh_s": null,
+    "inductor_part": "TBD_LAB_VERIFY",
+    "inductance_h": null,
+    "inductor_dcr_ohm": null,
+    "cout_part": "TBD_LAB_VERIFY",
+    "cout_parallel_count": null,
+    "cout_eff_total_f": null,
+    "cout_esr_total_ohm": null,
+    "cin_part": "TBD_LAB_VERIFY",
+    "cin_eff_total_f": null,
+    "mosfet_hs_part": "TBD_LAB_VERIFY",
+    "mosfet_ls_part": "TBD_LAB_VERIFY",
+    "ron_hs_ohm": null,
+    "ron_ls_ohm": null,
+    "vf_ls_v": null
+  },
+  "lab_notes": "所有 null / TBD_LAB_VERIFY 字段须在实验室核对实物丝印、LCR/万用表读数及 F280049C ePWM 寄存器后如实填写，严禁编造。"
+}
