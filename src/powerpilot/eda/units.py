@@ -33,6 +33,7 @@ class ParsedEngineeringValue(BaseModel):
 
 _PREFIX = {
     "": 1,
+    "f": 1e-15,
     "p": 1e-12,
     "n": 1e-9,
     "u": 1e-6,
@@ -79,7 +80,7 @@ def parse_engineering_value(
             **fields, status="unit_missing", note="Explicit unit required"
         )
     match = re.fullmatch(
-        rf"(±)?\s*({_NUMBER})\s*(Meg|[pnuµμmkKMG]?)(Ω|(?i:ohms?)|F|H|V|A|Hz|%|C|s)", value
+        rf"(±)?\s*({_NUMBER})\s*(Meg|[fpnuµμmkKMG]?)(Ω|(?i:ohms?)|F|H|V|A|Hz|%|C|s)", value
     )
     if not match:
         ambiguous = not value.startswith("=") and len(re.findall(_NUMBER, value)) > 1

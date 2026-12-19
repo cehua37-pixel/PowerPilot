@@ -1,5 +1,16 @@
 """Folder project reader and JLCEDA Pro integration."""
 
+from .bom import BomConsistencyReport, BomExportResult, BomRow, export_bom, verify_bom_consistency
+from .buck_template import generate_sync_buck_template
+from .case_b import (
+    DEFAULT_BASELINE_TEMPLATE,
+    CaseBPairedDelta,
+    CaseBPointMetrics,
+    CaseBReport,
+    FaultKind,
+    default_case_b_dir,
+    run_case_b_workflow,
+)
 from .cli_bridge import (
     CliProbeReport,
     FormatValidationResult,
@@ -41,14 +52,22 @@ from .topology import BuckTopologyReport, identify_buck_topology
 from .units import ParsedEngineeringValue, parse_engineering_value
 
 __all__ = [
+    "DEFAULT_BASELINE_TEMPLATE",
     "AttributeChange",
+    "BomConsistencyReport",
+    "BomExportResult",
+    "BomRow",
     "BuckTopologyReport",
+    "CaseBPairedDelta",
+    "CaseBPointMetrics",
+    "CaseBReport",
     "CliProbeReport",
     "Component",
     "ComponentDiff",
     "ComponentParamEdit",
     "EditExecutionResult",
     "ExtractedNetlistResult",
+    "FaultKind",
     "FormatValidationResult",
     "LcedaHeadlessSession",
     "MappedComponent",
@@ -70,19 +89,24 @@ __all__ = [
     "SchematicNet",
     "build_spice_model_map",
     "copy_eprj3_project",
+    "default_case_b_dir",
     "diff_eprj3_projects",
     "edit_eprj3_copy",
+    "export_bom",
     "extract_buck_netlist",
     "find_lceda_pro",
+    "generate_sync_buck_template",
     "identify_buck_topology",
     "iter_records",
     "parse_engineering_value",
     "probe_cli_capabilities",
     "read_eprj3",
     "read_schematic",
+    "run_case_b_workflow",
     "snapshot_project_hashes",
     "validate_eprj3_file",
     "validate_eprj3_project",
+    "verify_bom_consistency",
     "verify_key_nodes",
     "verify_project_hashes",
 ]

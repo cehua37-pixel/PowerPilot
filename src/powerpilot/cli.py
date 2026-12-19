@@ -118,6 +118,36 @@ def _build_parser() -> ArgumentParser:
         ("fsw", "Hz"),
     ):
         sim.add_argument("--" + option, type=float, metavar=unit)
+
+    eda = commands.add_parser("eda", help="Inspect, export BOM, extract netlists and run Case B")
+    eda_sub = eda.add_subparsers(dest="eda_command")
+
+    eda_inspect = eda_sub.add_parser("inspect", help="Inspect schematic nets and Buck topology")
+    eda_inspect.add_argument("project", type=Path, help="Path to .eprj3 folder or index file")
+
+    eda_extract = eda_sub.add_parser(
+        "extract-netlist", help="Extract a SPICE netlist from a sync Buck .eprj3 project"
+    )
+    eda_extract.add_argument("project", type=Path)
+    eda_extract.add_argument("--out", type=Path, required=True, help="Output .cir file path")
+    eda_extract.add_argument("--vin", type=float, default=12.0)
+    eda_extract.add_argument("--vout", type=float, default=5.0)
+    eda_extract.add_argument("--iout", type=float, default=3.0)
+    eda_extract.add_argument("--fsw", type=float, default=200e3)
+
+    eda_bom = eda_sub.add_parser("export-bom", help="Export and verify schematic BOM consistency")
+    eda_bom.add_argument("project", type=Path)
+    eda_bom.add_argument("--out-dir", type=Path, required=True)
+
+    eda_case_b = eda_sub.add_parser(
+        "case-b",
+        help="Run Case B fault injection, diagnosis, copy repair and paired re-verification",
+    )
+    eda_case_b.add_argument("--baseline", type=Path, default=None)
+    eda_case_b.add_argument(
+        "--fault", choices=("high_esr", "low_cout", "low_inductance"), default="high_esr"
+    )
+    eda_case_b.add_argument("--out-dir", type=Path, default=None)
     return parser
 
 
@@ -327,6 +357,72 @@ def _run_simulate_command(args: Namespace) -> int:
     return 1 if report.failed_count else 0
 
 
+def _run_eda_command(args: Namespace) -> int:
+    from powerpilot.eda import (
+        DEFAULT_BASELINE_TEMPLATE,
+        default_case_b_dir,
+        export_bom,
+        extract_buck_netlist,
+        identify_buck_topology,
+        read_schematic,
+        run_case_b_workflow,
+        verify_bom_consistency,
+    )
+
+    try:
+        if args.eda_command == "inspect":
+            graph = read_schematic(args.project)
+            topo = identify_buck_topology(graph)
+            print(
+                f"Project: {graph.project_name} | components={len(graph.components)} | "
+                f"nets={len(graph.nets)} | complete_sync_buck={topo.is_complete_sync_buck}"
+            )
+            if topo.missing_roles:
+                print("Missing:", ", ".join(topo.missing_roles))
+            return 0
+        if args.eda_command == "extract-netlist":
+            res = extract_buck_netlist(
+                args.project,
+                vin_v=args.vin,
+                vout_target_v=args.vout,
+                iout_a=args.iout,
+                fsw_hz=args.fsw,
+            )
+            written = res.bundle.write(args.out)
+            print(f"Extracted {len(res.designator_to_spice_instance)} devices -> {written}")
+            return 0
+        if args.eda_command == "export-bom":
+            bom = export_bom(args.project, args.out_dir)
+            check = verify_bom_consistency(args.project, bom.csv_path)
+            print(f"BOM rows={bom.row_count} | consistent={check.ok} | {bom.csv_path}")
+            return 0 if check.ok else 1
+        if args.eda_command == "case-b":
+            out = args.out_dir or default_case_b_dir()
+            report = run_case_b_workflow(
+                baseline_project=args.baseline or DEFAULT_BASELINE_TEMPLATE,
+                out_dir=out,
+                fault_kind=args.fault,
+            )
+            print(
+                f"Case B ({report.fault_kind}): verdict={report.verdict} | "
+                f"baseline_untouched={report.baseline_untouched} | "
+                f"cli_ok={report.fault_cli_ok and report.repaired_cli_ok} | "
+                f"bom_ok={report.fault_bom_check.ok and report.repaired_bom_check.ok}"
+            )
+            for row in report.paired_matrix:
+                print(
+                    f"  Vin={row.vin_v:g}V: {row.fault_vout_ripple_mv:.2f} -> "
+                    f"{row.repaired_vout_ripple_mv:.2f} mV pp ({row.fault_cause} -> {row.repaired_cause})"
+                )
+            print(out / "case_b_report.md")
+            return 0 if report.verdict == "修复通过" else 1
+    except (OSError, ValueError, RuntimeError, ValidationError) as exc:
+        print(f"EDA error: {exc}", file=sys.stderr)
+        return 2
+    print("Usage: powerpilot eda {inspect|extract-netlist|export-bom|case-b}", file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -339,6 +435,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_design_command(args)
     if args.command == "simulate":
         return _run_simulate_command(args)
+    if args.command == "eda":
+        return _run_eda_command(args)
     parser.print_help()
     return 0
 
