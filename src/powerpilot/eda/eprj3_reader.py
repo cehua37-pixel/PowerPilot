@@ -1,12 +1,15 @@
 """Read indexed schematic pages without launching or modifying the editor."""
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class Component(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
     schematic: str
     sheet: str
     component_id: str
@@ -17,11 +20,8 @@ class Component(BaseModel):
     attributes: dict[str, str | None]
 
 
-def _page_attributes(path: Path, sheet_id: str) -> dict[str, dict]:
-    components = {}
-    attributes = {}
-    in_page = False
-    found = False
+def iter_records(path: Path) -> Iterator[tuple[int, dict, dict | None]]:
+    """Yield line number, header and body in file order, including deletion markers."""
     lines = path.read_text(encoding="utf-8").splitlines()
     for number, line in enumerate(lines, 1):
         head, sep, body = line.partition("||")
@@ -29,10 +29,25 @@ def _page_attributes(path: Path, sheet_id: str) -> dict[str, dict]:
             raise ValueError(f"{path}:{number}: invalid record delimiter")
         try:
             header = json.loads(head)
-            kind = header["type"]
-            data = None if body == "|" else json.loads(body.removesuffix("|"))
-            if body != "|" and not isinstance(data, dict):
+            if not isinstance(header["type"], str):
+                raise TypeError("expected a record type")
+            empty = body in ("", "|")
+            data = None if empty else json.loads(body.removesuffix("|"))
+            if not empty and not isinstance(data, dict):
                 raise ValueError("expected a JSON object as the record body")
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"{path}:{number}: {exc}") from exc
+        yield number, header, data
+
+
+def _page_attributes(path: Path, sheet_id: str) -> dict[str, dict]:
+    components = {}
+    attributes = {}
+    in_page = False
+    found = False
+    for number, header, data in iter_records(path):
+        kind = header["type"]
+        try:
             if kind == "DOCHEAD":
                 in_page = data["docType"] == "SCH_PAGE" and data["uuid"] == sheet_id
                 found |= in_page
@@ -58,24 +73,45 @@ def _page_attributes(path: Path, sheet_id: str) -> dict[str, dict]:
     return by_id
 
 
-def read_eprj3(project: str | Path) -> list[Component]:
-    """Read live, designated components in index and page order."""
-    index = Path(project)
-    if index.is_dir():
-        index = index / f"{index.name}.eprj3"
+def _project_index(project: Path) -> Path:
+    if not project.is_dir():
+        return project
+    named = project / f"{project.name}.eprj3"
+    if named.is_file():
+        return named
+    candidates = list(project.glob("*.eprj3"))
+    return candidates[0] if len(candidates) == 1 else named
+
+
+def _read_manifest(index: Path) -> tuple[dict, list[tuple[str, str, str]]]:
+    """Validate the folder index and resolve sheet references without opening the pages."""
     try:
         manifest = json.loads(index.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+        if manifest["format"] != "folder":
+            raise ValueError("expected folder format")
+        profile = manifest["profile"]
+        sheets, schematics = profile["sheets"], profile["schematics"]
+        if not isinstance(sheets, dict) or not isinstance(schematics, dict):
+            raise TypeError("sheets and schematics must be objects")
+        pages = []
+        for sheet_id, sheet in sheets.items():
+            schematic = schematics[sheet["schematic_uuid"]]["name"]
+            title = sheet["title"]
+            for name in (schematic, title):
+                if not isinstance(name, str) or not name or Path(name).name != name or name == "..":
+                    raise ValueError("invalid schematic or sheet name")
+            pages.append((sheet_id, schematic, title))
+        return manifest, pages
+    except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"{index}: {exc}") from exc
-    if manifest["format"] != "folder":
-        raise ValueError(f"{index}: expected folder format")
-    profile = manifest["profile"]
+
+
+def read_eprj3(project: str | Path) -> list[Component]:
+    """Read live, designated components in index and page order."""
+    index = _project_index(Path(project))
+    _, pages = _read_manifest(index)
     result = []
-    for sheet_id, sheet in profile["sheets"].items():
-        schematic = profile["schematics"][sheet["schematic_uuid"]]["name"]
-        title = sheet["title"]
-        if any(Path(name).name != name or name == ".." for name in (schematic, title)):
-            raise ValueError(f"{index}: invalid schematic or sheet name")
+    for sheet_id, schematic, title in pages:
         page = index.parent / "sch" / schematic / f"{title}.esch2"
         for component_id, attrs in _page_attributes(page, sheet_id).items():
             if not attrs.get("Designator"):

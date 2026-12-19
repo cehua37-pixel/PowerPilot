@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from powerpilot.eda.eprj3_reader import read_eprj3
+from powerpilot.eda.eprj3_reader import Component, iter_records, read_eprj3
 
 PROJECT = Path(__file__).resolve().parents[1] / "templates/sample_test"
 INDEX = PROJECT / "sample_test.eprj3"
@@ -74,3 +74,71 @@ def test_invalid_project(tmp_path):
         page.write_text(broken, encoding="utf-8")
         with pytest.raises(ValueError, match="P1.esch2:1"):
             read_eprj3(index)
+
+
+@pytest.mark.parametrize("ending", ["", "|"])
+def test_last_empty_attr_deletes_previous_record(tmp_path, ending):
+    index = tmp_path / "fixture.eprj3"
+    index.write_text(
+        json.dumps(
+            {
+                "format": "folder",
+                "profile": {
+                    "sheets": {"p": {"title": "P1", "schematic_uuid": "s"}},
+                    "schematics": {"s": {"name": "Schematic1_1"}},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    page = tmp_path / PAGE
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        '{"type":"DOCHEAD"}||{"docType":"SCH_PAGE","uuid":"p"}|\n'
+        '{"type":"COMPONENT","id":"c"}||{}|\n'
+        '{"type":"ATTR","id":"r"}||{"parentId":"c","key":"Designator","value":"R1"}|\n'
+        '{"type":"ATTR","id":"x"}||{"parentId":"c","key":"Value","value":"1k"}|\n'
+        '{"type":"ATTR","id":"x"}||' + ending,
+        encoding="utf-8",
+    )
+    assert list(iter_records(page))[-1] == (5, {"type": "ATTR", "id": "x"}, None)
+    [part] = read_eprj3(index)
+    assert part.designator == "R1" and part.value is None
+    assert "Value" not in part.attributes
+    with pytest.raises(ValueError, match="extra_forbidden"):
+        Component(**part.model_dump(), unknown=True)
+
+
+@pytest.mark.parametrize(
+    "missing",
+    [
+        "format",
+        "profile",
+        "sheets",
+        "schematics",
+        "title",
+        "schematic_uuid",
+        "name",
+    ],
+)
+def test_missing_index_key_includes_path(tmp_path, missing):
+    sheet = {"title": "P1", "schematic_uuid": "s"}
+    schematic = {"name": "Main"}
+    profile = {"sheets": {"p": sheet}, "schematics": {"s": schematic}}
+    manifest = {"format": "folder", "profile": profile}
+    for mapping in (manifest, profile, sheet, schematic):
+        mapping.pop(missing, None)
+    index = tmp_path / "broken.eprj3"
+    index.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="broken.eprj3") as error:
+        read_eprj3(index)
+    assert isinstance(error.value.__cause__, KeyError)
+
+
+@pytest.mark.parametrize("profile", [None, [], {"sheets": [], "schematics": {}}])
+def test_wrong_index_type_includes_path(tmp_path, profile):
+    index = tmp_path / "broken.eprj3"
+    index.write_text(json.dumps({"format": "folder", "profile": profile}), encoding="utf-8")
+    with pytest.raises(ValueError, match="broken.eprj3") as error:
+        read_eprj3(index)
+    assert isinstance(error.value.__cause__, TypeError)
